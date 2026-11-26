@@ -1607,6 +1607,15 @@ class HeiCritApp {
         // practice, but isn't guaranteed by spec everywhere. A rejected
         // read (e.g. NotReadableError if a file was moved/deleted) is left
         // to propagate to the caller.
+        if (window.electronAPI?.isElectron) {
+            // Electron's project files are {relativePath, content} objects
+            // pre-read by main.js, not File objects, so the main process
+            // re-reads the directory instead (also picking up added/removed
+            // files).
+            const result = await window.electronAPI.rereadProjectDirectory(this.currentProjectDirectory);
+            await this.readFilesIntoProjectFiles(result.files, result.directoryPath);
+            return;
+        }
         const entries = Array.from(this.projectFiles.entries());
         await Promise.all(entries.map(async ([path, fileData]) => {
             const content = await fileData.file.text();
@@ -1984,7 +1993,7 @@ class HeiCritApp {
         for (const [path, fileData] of this.projectFiles) {
             fileList[path] = {
                 content: fileData.content,
-                size: fileData.file.size
+                size: fileData.file?.size ?? fileData.content.length
             };
         }
         return fileList;

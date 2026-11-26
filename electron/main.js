@@ -206,6 +206,21 @@ function writeSettings(patch) {
     }
 }
 
+// Reads the relevant project subfolders of projectDir into
+// {relativePath, content} objects, relativePath starting with the project
+// folder's own name (mirroring a browser webkitdirectory pick).
+function readProjectDirectory(projectDir) {
+    const dirName = path.basename(projectDir);
+    const files = [];
+    for (const folder of RELEVANT_PROJECT_FOLDERS) {
+        const folderPath = path.join(projectDir, folder);
+        if (fs.existsSync(folderPath) && fs.statSync(folderPath).isDirectory()) {
+            walkProjectFiles(`${dirName}/${folder}`, folderPath, files);
+        }
+    }
+    return files;
+}
+
 ipcMain.handle('dialog:open-project-directory', async () => {
     // Start the dialog in the last project's parent folder, so that project
     // (or a sibling edition) is one click away. Skipped if it no longer exists.
@@ -219,14 +234,7 @@ ipcMain.handle('dialog:open-project-directory', async () => {
 
     const selectedDir = result.filePaths[0];
     writeSettings({ lastProjectDirectory: selectedDir });
-    const dirName = path.basename(selectedDir);
-    const files = [];
-    for (const folder of RELEVANT_PROJECT_FOLDERS) {
-        const folderPath = path.join(selectedDir, folder);
-        if (fs.existsSync(folderPath) && fs.statSync(folderPath).isDirectory()) {
-            walkProjectFiles(`${dirName}/${folder}`, folderPath, files);
-        }
-    }
+    const files = readProjectDirectory(selectedDir);
     // directoryPath (absolute) lets the backend resolve save/write requests
     // against the real filesystem location - the Flask child process's cwd
     // is always inside the app bundle (see startFlaskBackend), not wherever
@@ -234,6 +242,17 @@ ipcMain.handle('dialog:open-project-directory', async () => {
     // enough for it to find files to write to. See frontend/app.js's
     // openProjectDirectory and backend/routes.py's resolve_apparatus_file_on_disk.
     return { directoryPath: selectedDir, files };
+});
+
+// Re-reads an already opened project directory without a dialog, for the
+// renderer's "Reload Texts" (see frontend/app.js's rereadProjectFilesInPlace).
+// Electron's project files are plain {relativePath, content} objects, not
+// browser File objects, so the renderer can't re-read them itself.
+ipcMain.handle('project:reread-directory', async (_event, projectDir) => {
+    if (typeof projectDir !== 'string' || !fs.existsSync(projectDir) || !fs.statSync(projectDir).isDirectory()) {
+        throw new Error(`Project directory not found: ${projectDir}`);
+    }
+    return { directoryPath: projectDir, files: readProjectDirectory(projectDir) };
 });
 
 ipcMain.handle('dialog:open-file', async () => {

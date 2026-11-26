@@ -11,5 +11,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
     // when a File action is triggered from the native menu.
     openDirectoryDialog: () => ipcRenderer.invoke('dialog:open-project-directory'),
     openFileDialog: () => ipcRenderer.invoke('dialog:open-file'),
-    saveFileDialog: (options) => ipcRenderer.invoke('dialog:save-file', options)
+    saveFileDialog: (options) => ipcRenderer.invoke('dialog:save-file', options),
+    rereadProjectDirectory: (directoryPath) => ipcRenderer.invoke('project:reread-directory', directoryPath)
 });
