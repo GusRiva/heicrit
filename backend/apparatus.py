@@ -1606,6 +1606,12 @@ def process_synoptic_token(el:et.Element, prefer_reg: bool = False) -> str:
                 if prefer_reg and inner:
                     inner = f"<em class='syn-emendation'>{inner}</em>"
                 result += inner
+        elif child_tags & {'am', 'abbr'}:
+            # An abbreviation: only the abbreviated form (<am>/<abbr>) is
+            # shown, not its expansion (<ex>/<expan>) - in every row, like
+            # the apparatus readings (location_resolver).
+            chosen = next(c for c in children if local_name(c) in ('am', 'abbr'))
+            result += _render_inner(chosen, prefer_reg)
         else:
             for child in el:
                 result += process_synoptic_token(child, prefer_reg)

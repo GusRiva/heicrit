@@ -29,6 +29,9 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 - A whole-verse entry over several verses (added verses 32a–32c, omitted
   verses 5–6) is shown at each of them, not only at the first; it is still
   one entry in the file.
+- An abbreviation in a `<choice>` shows only its abbreviated form: `<am>`
+  (or `<abbr>`), not also the expansion `<ex>` (`<expan>`), in the apparatus
+  readings and in the witness lines of Location Details.
 
 ## v0.3.1 - 2026-11-24
 

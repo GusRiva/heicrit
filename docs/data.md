@@ -81,6 +81,8 @@ Each manuscript copy is encoded as a standalone TEI document. Words are tokenise
 | `<choice>` | — | Editorial choice between two forms |
 | `<orig>` | — | Diplomatic form (exactly as in manuscript) |
 | `<reg>` | — | Regularised/normalised form |
+| `<am>` / `<abbr>` | — | Abbreviation mark / abbreviated form; shown in the apparatus |
+| `<ex>` / `<expan>` | — | Its expansion; not shown when the `<choice>` also has the `<am>`/`<abbr>` |
 | `<titlePart>` | `xml:id="titlePart_N"` | Title elements; same ID scheme |
 
 ### ID Conventions

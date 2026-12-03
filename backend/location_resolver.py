@@ -52,6 +52,20 @@ def _child_tags(el) -> set[str]:
     return {local_name(c) for c in el if isinstance(c.tag, str)}
 
 
+# An abbreviation <choice>: the abbreviated form (<am>/<abbr>) is shown, its
+# expansion (<ex>/<expan>) dropped.
+ABBREVIATION_TAGS = ('am', 'abbr')
+EXPANSION_TAGS = ('ex', 'expan')
+
+
+def _is_dropped_expansion(el) -> bool:
+    """An <ex>/<expan> in a <choice> that also holds its <am>/<abbr>."""
+    parent = el.getparent()
+    return (local_name(el) in EXPANSION_TAGS and parent is not None
+            and local_name(parent) == 'choice'
+            and any(t in ABBREVIATION_TAGS for t in _child_tags(parent)))
+
+
 def _is_correction_choice(el) -> bool:
     """<choice> pairing an erroneous <sic> with an editorial <corr>."""
     return local_name(el) == 'choice' and 'corr' in _child_tags(el)
@@ -193,7 +207,7 @@ def _render_token(element, mode: str = DIPLOMATIC) -> tuple[str, str]:
                     chosen = next((c for c in el if isinstance(c.tag, str) and local_name(c) == 'orig'), None)
                 if child is chosen:
                     walk(child)
-            elif tag == 'reg':
+            elif tag == 'reg' or _is_dropped_expansion(child):
                 pass
             elif tag == 'sic' and _in_correction_choice(child):
                 if not is_emended_mode(mode):
@@ -254,6 +268,9 @@ def _collect_tokens(container, mode: str = DIPLOMATIC, italic: bool = False) -> 
             side_italic = italic or is_emended_mode(mode)
         elif 'orig' in tags:
             side = 'reg' if is_normalized_mode(mode) and 'reg' in tags else 'orig'
+            side_italic = italic
+        elif 'am' in tags or 'abbr' in tags:
+            side = 'am' if 'am' in tags else 'abbr'
             side_italic = italic
         else:
             side, side_italic = None, italic

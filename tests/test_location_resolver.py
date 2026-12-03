@@ -109,3 +109,39 @@ def test_scribal_corrections_in_lemma_and_readings(tmp_path):
     assert text == 'sind alle Katzen' and 'keine' not in html
     assert resolver.resolve_text_html(['b:w_1_3a'])[1] == '<span class="syn-del">keine</span>'
     assert resolver.resolve_text_html(['b:w_1_3a'], mode=NORMALIZED) == ('', '')
+
+
+def test_abbreviation_shows_am_not_ex(tmp_path):
+    # <choice><am/><ex/></choice> (and <abbr>/<expan>): only the
+    # abbreviation, in readings and lemma, in a token and spanning tokens.
+    from location_resolver import NORMALIZED
+    project = tmp_path / 'emendatio'
+    shutil.copytree(PROJECT, project)
+    text_file = project / 'texts' / 'B' / 'B_1.xml'
+    xml = text_file.read_text(encoding='utf-8')
+    xml = xml.replace('<w xml:id="w_1_2">sind</w>',
+                      '<w xml:id="w_1_2">s<choice><am>ı̄</am><ex>in</ex></choice>d</w>')
+    xml = xml.replace('<w xml:id="w_1_3">alle</w>',
+                      '<choice><abbr><w xml:id="w_1_3">all̄</w></abbr>'
+                      '<expan><w xml:id="w_1_3x">alle</w></expan></choice>')
+    text_file.write_text(xml, encoding='utf-8')
+    resolver = Apparatus(str(project / 'apparatus' / 'app_emendatio.xml')).get_resolver()
+
+    for mode in ({}, {'mode': NORMALIZED}):
+        assert resolver.resolve_text_html(['b:w_1_2'], **mode) == ('sı̄d', 'sı̄d')
+        assert resolver.resolve_text_html(['b:range(w_1_2, w_1_4)'], **mode)[0] == 'sı̄d all̄ Katzen'
+
+
+def test_witness_line_shows_am_not_ex():
+    # The Location Details rows (process_synoptic_token) follow the same rule.
+    import re
+    from lxml import etree as et
+    from apparatus import process_synoptic_token
+    line = et.fromstring(
+        '<l xmlns="http://www.tei-c.org/ns/1.0" xml:id="l_1">'
+        '<w xml:id="w_1_1">w<choice><am>ē</am><ex>er</ex></choice></w>'
+        '<choice><abbr><w xml:id="w_1_2">all̄</w></abbr><expan><w xml:id="w_1_3">alle</w></expan></choice>'
+        '</l>')
+    for prefer_reg in (False, True):
+        text = re.sub(r'<[^>]+>', '', process_synoptic_token(line, prefer_reg))
+        assert text.split() == ['wē', 'all̄']
