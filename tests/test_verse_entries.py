@@ -147,6 +147,7 @@ def test_suggested_omissions_and_additions(apparatus):
     suggestions = {(e['target'], e['corresp']): e for e in _verse_suggestions(apparatus)}
     assert set(suggestions) == {
         ('a:range(l_5, l_6)', 'a:l_5'),     # C lacks 5-6
+        ('a:range(l_5, l_6)', 'a:l_6'),     # ... also shown at 6
         ('a:l_6', 'a:l_6'),                 # D lacks 6 only
         ('a:right(l_8)', 'a:right(l_8)'),   # B and D add 8a
     }  # the lacuna in C at 7 is no omission
@@ -178,3 +179,52 @@ def test_recorded_verse_entries_remove_only_their_suggestion(tmp_path):
     # the recorded addition is placed at its added locus
     recorded = next(e for e in apparatus.get_display_entries(_loci()) if e.get('target') == 'a:right(l_8)')
     assert (recorded['loc'], recorded['corresp']) == ('8a', 'a:right(l_8)')
+
+
+def test_multi_verse_addition_shown_at_each_added_locus(tmp_path):
+    # B adds 8a and 8b; one <app> records both
+    project = tmp_path / 'emendatio'
+    shutil.copytree(PROJECT, project)
+    path = project / 'texts' / 'B' / 'B_1.xml'
+    second = '<l n="8b" xml:id="l_8b"><w xml:id="w_8b_1">Noch</w><c> </c><w xml:id="w_8b_2">mehr</w></l>'
+    path.write_text(path.read_text(encoding='utf-8').replace('</lg>', f'{ADDED_VERSE}{second}</lg>', 1),
+                    encoding='utf-8')
+    app_path = project / 'apparatus' / 'app_emendatio.xml'
+    app = ('<app target="a:right(l_8)"><rdg wit="#b" ana="hc:AdditionVariant">'
+           '<ptr target="b:range(l_8a, l_8b)"/></rdg></app>')
+    app_path.write_text(app_path.read_text(encoding='utf-8').replace('</listApp>', f'{app}</listApp>', 1),
+                        encoding='utf-8')
+    apparatus = Apparatus(str(app_path))
+
+    loci = {f'a:l_{n}': {'n': str(n), 'target': [f'a:l_{n}', f'b:l_{n}', f'c:l_{n}', f'd:l_{n}']}
+            for n in range(1, 9)}
+    loci['a:right(l_8)'] = {'n': '8a', 'target': ['a:right(l_8)', 'b:l_8a', 'c:right(l_8)', 'd:right(l_8)']}
+    loci['a:right(l_8)#1'] = {'n': '8b', 'target': ['a:right(l_8)', 'b:l_8b', 'c:right(l_8)', 'd:right(l_8)']}
+
+    shown = [e for e in apparatus.get_display_entries(loci) if e.get('target') == 'a:right(l_8)']
+    assert [(e['corresp'], e['loc'], e.get('repeated_from')) for e in shown] == [
+        ('a:right(l_8)', '8a', None),
+        ('a:right(l_8)#1', '8b', 'a:right(l_8)'),
+    ]
+    first, copy = shown
+    assert not first.get('is_generated') and first['id'] == copy['id']
+    assert first['lemma'] == copy['lemma'] and first['lemma']['text'] == '8a–8b'
+    assert first['readings'] == copy['readings']
+    # still one <app>, and nothing suggested for the recorded verses
+    assert [e['target'] for e in apparatus.get_entries()].count('a:right(l_8)') == 1
+
+
+def test_multi_verse_omission_shown_at_each_verse(tmp_path):
+    app = ('<app target="a:range(l_5, l_6)"><rdg wit="#c" ana="hc:OmissionVariant">'
+           '<ptr target="c:right(l_4)"/></rdg></app>')
+    apparatus = _project(tmp_path, app)
+    shown = [e for e in apparatus.get_display_entries(_loci())
+             if e.get('target') == 'a:range(l_5, l_6)' and not e.get('is_generated')]
+    assert [(e['corresp'], e['loc'], e.get('repeated_from')) for e in shown] == [
+        ('a:l_5', '5', None),
+        ('a:l_6', '6', 'a:l_5'),
+    ]
+    assert shown[0]['id'] == shown[1]['id'] and shown[1]['lemma']['text'] == '5–6'
+    # a single-verse entry is not repeated
+    single = [e for e in apparatus.get_display_entries(_loci()) if e.get('target') == 'a:l_6']
+    assert all(not e.get('repeated_from') for e in single)

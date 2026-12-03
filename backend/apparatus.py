@@ -436,7 +436,8 @@ class Apparatus:
                    if e.get('is_verse_entry') and resolver.is_absent_verse_token(e.get('target')) else e
                    for e in entries]
         located = self._locate_at_synoptic_loci(entries + self.get_generated_entries(), synoptic_loci)
-        return located + self._generate_verse_entries(synoptic_loci, entries)
+        return self._repeat_at_spanned_loci(
+            located + self._generate_verse_entries(synoptic_loci, entries), synoptic_loci)
 
     def _locate_at_synoptic_loci(self, entries: list[dict], synoptic_loci: dict) -> list[dict]:
         """
@@ -678,6 +679,50 @@ class Apparatus:
         entry['lemma'] = self._verse_lemma(entry['target'], self.get_resolver(),
                                            label=self._span_label(first.get('n'), last.get('n')))
         return entry
+
+    def _spanned_loci(self, entry: dict, synoptic_loci: dict, locus_ids: set[str]) -> list[str]:
+        """
+        Loci keys (in order) of every verse a whole-verse entry spans: the
+        added loci of an addition (32a-32c), else the base loci its target
+        covers (5-6 om. H3). Other entries span no more than their own locus.
+        """
+        if not entry.get('is_verse_entry'):
+            return []
+        resolver = self.get_resolver()
+        if resolver.is_absent_verse_token(entry.get('target')):
+            return self._addition_loci_for_entry(entry, synoptic_loci)
+        keys = []
+        for token in ((entry.get('lemma') or {}).get('attributes', {}).get('corresp') or '').split():
+            _loc, key = self._loc_and_corresp_for_token(token, resolver, locus_ids)
+            if key and key in synoptic_loci and key not in keys:
+                keys.append(key)
+        return keys
+
+    def _repeat_at_spanned_loci(self, entries: list[dict], synoptic_loci: dict) -> list[dict]:
+        """
+        A whole-verse entry over several verses (an addition 32a-32c, an
+        omission 5-6) is one <app>, placed at its first verse; show it at
+        each of the others too (32b, 32c; 6). The copies follow the original
+        and are display-only: same 'id' (the same <app>, None for a
+        suggestion), only 'corresp'/'loc' differ, and they carry
+        'repeated_from' (the first locus) so they can be told apart.
+        """
+        locus_ids = base_locus_ids(synoptic_loci, self._base_prefix())
+        result = []
+        for entry in entries:
+            result.append(entry)
+            keys = self._spanned_loci(entry, synoptic_loci, locus_ids)
+            if len(keys) < 2 or entry.get('corresp') not in keys:
+                continue
+            for key in keys:
+                if key == entry['corresp']:
+                    continue
+                copy = dict(entry)
+                copy['corresp'] = key
+                copy['loc'] = synoptic_loci[key].get('n') or entry.get('loc')
+                copy['repeated_from'] = entry['corresp']
+                result.append(copy)
+        return result
 
     def _generate_verse_entries(self, synoptic_loci: dict, real_entries: list[dict]) -> list[dict]:
         """

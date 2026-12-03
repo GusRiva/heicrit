@@ -2996,15 +2996,19 @@ class HeiCritApp {
     updateLocalNoteState(tab, entryIndex, target, readingIndex, noteHtml, noteText) {
         // entry.id is 1-based; entryIndex (sent to the backend) is 0-based -
         // same conversion as renderNoteArea, inverted.
-        const entry = (tab.apparatusEntries || []).find(e => (e.id - 1) === entryIndex);
-        if (!entry || !entry.note) {
+        // A whole-verse entry over several verses is listed once per verse (copies with
+        // the same id, see apparatus.py's _repeat_at_spanned_loci): update all.
+        const entries = (tab.apparatusEntries || []).filter(e => (e.id - 1) === entryIndex && e.note);
+        if (entries.length === 0) {
             console.warn('[notes] updateLocalNoteState: could not find entry to update', { entryIndex });
             return;
         }
-        entry.note.html = noteHtml;
-        entry.note.text = noteText;
-        entry.note.target = target;
-        entry.note.reading_index = readingIndex;
+        entries.forEach(entry => {
+            entry.note.html = noteHtml;
+            entry.note.text = noteText;
+            entry.note.target = target;
+            entry.note.reading_index = readingIndex;
+        });
     }
 
     updateNavigationControls() {

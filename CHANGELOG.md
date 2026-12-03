@@ -19,6 +19,9 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   marked `[ ]` in the lemma; it is simply left out (`grau] grauenhaft A`).
 - Verses of a reading that spans several of them are separated by `|`
   instead of `/` (`Ende | gut`).
+- A whole-verse entry over several verses (added verses 32a–32c, omitted
+  verses 5–6) is shown at each of them, not only at the first; it is still
+  one entry in the file.
 
 ## v0.3.1 - 2026-11-24
 

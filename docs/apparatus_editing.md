@@ -76,6 +76,8 @@ A new entry is inserted into the file in the correct position automatically, eve
 
 In creation or edit mode, click a witness row's **siglum** instead of a word to select that witness's whole verse (or other location element). The selection is kept across locations, so a span is built by selecting the verse at each location. On save, consecutive verses are stored as one `range()`, and the variant type is set from the shape: base verse absent → Addition, reading verse absent → Omission, otherwise Substitution.
 
+An entry for several verses (added verses `32a–32c`, omitted verses `5–6`) stays one entry in the file but is shown at each of those verses.
+
 ### Transpositions
 
 For a reading where witnesses reorder words rather than substitute/add/omit them:
