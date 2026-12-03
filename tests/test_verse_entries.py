@@ -61,7 +61,7 @@ def test_verse_rendering(apparatus):
     resolver = apparatus.get_resolver()
     assert resolver.resolve_text_html(['b:l_8a'])[0] == 'Hinzu gesetzt'
     text = resolver.resolve_text_html(['b:range(l_8, l_8a)'])[0]
-    assert text.endswith(' / Hinzu gesetzt') and ' / ' in text
+    assert text.endswith(' | Hinzu gesetzt') and ' | ' in text
     # ptrs of two verses of one witness are joined like a range
     assert resolver.resolve_text_html(['b:l_8a', 'b:l_8'])[0] == text
 

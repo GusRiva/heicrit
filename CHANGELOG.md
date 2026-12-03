@@ -17,6 +17,8 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   (`*K*atzen] C, Tatzen A B, om. D`).
 - Text the editor deletes (in-word `<surplus>`, empty `<corr/>`) is no longer
   marked `[ ]` in the lemma; it is simply left out (`grau] grauenhaft A`).
+- Verses of a reading that spans several of them are separated by `|`
+  instead of `/` (`Ende | gut`).
 
 ## v0.3.1 - 2026-11-24
 

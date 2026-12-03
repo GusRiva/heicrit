@@ -24,6 +24,9 @@ EMENDED = 'emended'
 NORMALIZED = 'normalized'
 EMENDED_NORMALIZED = 'emended_normalized'
 
+# Between the verses of a reading that spans several of them ("Ende | gut").
+VERSE_SEPARATOR = ' | '
+
 
 def is_emended_mode(mode: str) -> bool:
     return mode in (EMENDED, EMENDED_NORMALIZED)
@@ -807,7 +810,7 @@ class WitnessFragmentResolver:
                 if self._is_line(prefix, spec['start']):
                     rendered = [_render_container(el, mode) for el in self.verse_elements(spec)]
                     rendered = [(t, h) for t, h in rendered if t or h]
-                    return ' / '.join(t for t, _ in rendered), ' / '.join(h for _, h in rendered)
+                    return VERSE_SEPARATOR.join(t for t, _ in rendered), VERSE_SEPARATOR.join(h for _, h in rendered)
                 return self._render_token_range(prefix, spec['start'], spec['end'], mode)
             if kind in ('left', 'right'):
                 # left(id)/right(id) mark a gap position relative to an anchor token
@@ -853,7 +856,7 @@ class WitnessFragmentResolver:
                 if html:
                     htmls.append(html)
             if texts or htmls:
-                sep = ' / ' if any(s['kind'] in ('single', 'range') and self.is_verse_spec(s) for s in ordered) else ' '
+                sep = VERSE_SEPARATOR if any(s['kind'] in ('single', 'range') and self.is_verse_spec(s) for s in ordered) else ' '
                 return sep.join(texts), sep.join(htmls)
         return '', ''
 

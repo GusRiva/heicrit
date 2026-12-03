@@ -256,7 +256,7 @@ A variant covering one or more whole verses addresses `<l>` elements instead of 
 </app>
 ```
 
-An entry is a whole-verse entry (`is_verse_entry: True`) when its `@target` is an `<l>`, a `range()` of `<l>`, or `left()`/`right()` of an `<l>`. Its lemma shows no verse text, only the verse number: nothing for a single verse (the location number is shown anyway), `5–6` for a span (`5–6 om. H3`). Several verses of one reading are joined with ` / `. An addition is placed at its added locus (40a), since all verses added after the same base verse share that target. Its reading is never abbreviated as **rel.**
+An entry is a whole-verse entry (`is_verse_entry: True`) when its `@target` is an `<l>`, a `range()` of `<l>`, or `left()`/`right()` of an `<l>`. Its lemma shows no verse text, only the verse number: nothing for a single verse (the location number is shown anyway), `5–6` for a span (`5–6 om. H3`). Several verses of one reading are joined with ` | `. An addition is placed at its added locus (40a), since all verses added after the same base verse share that target. Its reading is never abbreviated as **rel.**
 
 When creating or editing an entry, clicking a witness row's siglum selects that witness's whole verse; the selection is kept across locations, so a span is built by selecting the verse at each location. On save, consecutive verses are collapsed into `range()` and the variant type is set from the shape: base verse absent → `hc:AdditionVariant`, reading verse absent → `hc:OmissionVariant`, otherwise `hc:SubstitutionVariant`.
 

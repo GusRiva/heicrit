@@ -243,4 +243,4 @@ def test_whole_unit_entries_are_located(setup):
         assert (entry['corresp'], entry['loc']) == (corresp, loc), target
     paragraphs = _entry(entries, 'a:range(p_1, p_2)')
     assert paragraphs['lemma']['attributes']['corresp'] == 'a:p_1 a:p_2'
-    assert paragraphs['readings'][0]['text'] == 'Ende / gut'
+    assert paragraphs['readings'][0]['text'] == 'Ende | gut'
