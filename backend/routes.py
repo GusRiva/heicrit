@@ -14,7 +14,8 @@ from heicrit_pipeline import HeiCritPipe, append_synoptic_links_funct
 from synoptic_map import SynopticMap
 from apparatus import (
     Apparatus, process_synoptic_unit_for_comparison, html_note_to_tei,
-    build_new_format_app_element, build_rdg_element, is_valid_reading_ana, set_main_witness
+    build_new_format_app_element, build_rdg_element, is_valid_reading_ana, set_main_witness,
+    get_introduction, set_introduction
 )
 from punctuation import build_all_containers_tokens, build_edit_tokens, find_container_by_id, apply_punctuation_edit
 
@@ -988,6 +989,69 @@ def save_apparatus_note():
         return jsonify({'error': f'Failed to save note: {str(e)}'}), 500
 
 
+def _read_apparatus_root(apparatus_file, project_directory):
+    """(resolved_file, root) of the apparatus file, read fresh from disk;
+    (None, None) if it can't be found."""
+    resolved_file = resolve_apparatus_file_on_disk(apparatus_file, project_directory)
+    if not resolved_file:
+        return None, None
+    with open(resolved_file, encoding='utf-8') as f:
+        content = f.read()
+    return resolved_file, et.fromstring(content.encode('utf-8'))
+
+
+@api.route('/apparatus/introduction', methods=['POST'])
+def get_apparatus_introduction():
+    """
+    The apparatus introduction (<desc>, first child of <listApp>).
+    Expected JSON: { apparatus_file, project_directory }
+    Returns: { introduction: {html, text} | null, has_list_app: bool }
+    """
+    try:
+        data = request.get_json() or {}
+        apparatus_file = data.get('apparatus_file')
+        if not apparatus_file:
+            return jsonify({'error': 'No apparatus file specified'}), 400
+        resolved_file, root = _read_apparatus_root(apparatus_file, data.get('project_directory', ''))
+        if not resolved_file:
+            return jsonify({'error': f'Apparatus file not found: {apparatus_file}'}), 404
+        return jsonify({
+            'success': True,
+            'introduction': get_introduction(root),
+            'has_list_app': root.find('.//tei:listApp', namespaces=ns) is not None,
+        })
+    except Exception as e:
+        print(f"ERROR: Could not read apparatus introduction: {str(e)}")
+        return jsonify({'error': f'Failed to read the introduction: {str(e)}'}), 500
+
+
+@api.route('/apparatus/introduction/save', methods=['POST'])
+def save_apparatus_introduction():
+    """
+    Save the apparatus introduction as <desc>, the first child of <listApp>
+    (italics from the contenteditable HTML become <mentioned>); empty text
+    removes it.
+    Expected JSON: { apparatus_file, project_directory, html }
+    """
+    try:
+        data = request.get_json() or {}
+        apparatus_file = data.get('apparatus_file')
+        if not apparatus_file:
+            return jsonify({'error': 'No apparatus file specified'}), 400
+        resolved_file, root = _read_apparatus_root(apparatus_file, data.get('project_directory', ''))
+        if not resolved_file:
+            return jsonify({'error': f'Apparatus file not found: {apparatus_file}'}), 404
+        if not set_introduction(root, data.get('html', '')):
+            return jsonify({'error': 'The apparatus file has no <listApp> to hold an introduction'}), 400
+        write_apparatus_file_and_refresh(resolved_file, apparatus_file, root)
+        return jsonify({'success': True, 'introduction': get_introduction(root)})
+    except Exception as e:
+        print(f"ERROR: Could not save apparatus introduction: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return jsonify({'error': f'Failed to save the introduction: {str(e)}'}), 500
+
+
 def _load_app_elements_for_write(apparatus_file, project_directory):
     """
     Resolve+read+parse the apparatus file fresh from disk for a write
@@ -1141,9 +1205,12 @@ def create_apparatus_entry_new_format():
                 already_sorted = True  # can't safely reason about non-numeric locs - leave order as-is
 
             if not already_sorted:
-                current_children = list(list_app)
-                for i in sorted(range(len(current_children)), key=lambda i: numeric_locs[i]):
-                    list_app.append(current_children[i])  # append moves an existing child - reconstructs sorted order
+                # Only the <app>s move; anything before them (the
+                # introduction's <desc>, comments) stays where it is.
+                current_apps = list(list_app.iterchildren(f"{{{ns['tei']}}}app"))
+                if len(current_apps) == len(numeric_locs):
+                    for i in sorted(range(len(current_apps)), key=lambda i: numeric_locs[i]):
+                        list_app.append(current_apps[i])  # append moves an existing child - reconstructs sorted order
                 updated_apparatus = write_apparatus_file_and_refresh(resolved_file, apparatus_file, root)
                 fresh_entries = updated_apparatus.get_entries()
 

@@ -173,7 +173,9 @@ function createMenu() {
                 { role: 'cut' },
                 { role: 'copy' },
                 { role: 'paste' },
-                { role: 'selectAll' }
+                { role: 'selectAll' },
+                { type: 'separator' },
+                { label: 'Apparatus Introduction…', click: () => sendMenuAction('apparatus-introduction') }
             ]
         },
         {

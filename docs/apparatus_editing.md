@@ -140,6 +140,12 @@ Each entry has a small **+** area. Click it and type a note; **Ctrl/Cmd+I** togg
 
 ---
 
+## Apparatus introduction
+
+**Edit → Apparatus Introduction…** opens a dialog for an introductory comment to the whole apparatus. Type the text, using **Ctrl/Cmd+I** for italics, and click **Save**. Leave the text empty and save to remove the introduction. **Cancel** or **Esc** closes the dialog; if you changed the text, you are asked first. The introduction is stored in the apparatus file as a `<desc>`, the first child of `<listApp>`.
+
+---
+
 ## Editing punctuation
 
 Click **Edit Punctuation** at the top of the Base Text panel. Small dots appear between the words: click one to insert a punctuation mark or toggle the space there; click an existing mark to change or remove it. Click the button again to leave this mode.

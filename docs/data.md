@@ -116,6 +116,7 @@ The apparatus file is the central file of a project. It declares all witnesses a
   <text>
     <body>
       <listApp corresp="../synopses/synoptic_map.xml">
+        <desc> … </desc>             <!-- optional: introduction to the apparatus -->
         <app …> … </app>             <!-- apparatus entries -->
         <app …> … </app>
       </listApp>
@@ -169,6 +170,19 @@ The order of `<witness>` elements in `listWit` defines the display order of witn
 ```
 
 Each `prefixDef` maps a short prefix to the witness file it belongs to. The prefix is used in all `corresp` and `target` attributes throughout the project (see §4). `ana="hc:SynopticTextPrefixDefinition"` marks definitions that participate in the synoptic map.
+
+### Apparatus introduction (`listApp/desc`)
+
+An optional introductory comment for the whole apparatus, edited in the UI via **Edit → Apparatus Introduction…**. It is a `<desc>`, always the first child of `<listApp>`, with inline content only: text, plus `<mentioned>` for italics (as in entry notes):
+
+```xml
+<listApp corresp="../synopses/synoptic_map.xml">
+  <desc>Die Lesarten von <mentioned>B</mentioned> werden nur verzeichnet, wenn …</desc>
+  <app …> … </app>
+</listApp>
+```
+
+Saving empty text removes the `<desc>`. Re-sorting entries by verse after creating one moves only the `<app>` children, so the `<desc>` stays first. Helpers: `get_introduction(root)` / `set_introduction(root, html)` in `apparatus.py`.
 
 ### Apparatus Entries (`<app>`)
 
@@ -530,4 +544,6 @@ When the user activates **New Variant** mode, all `syn-token` spans become click
 | `/api/apparatus/save` | POST | Insert new `<app>` entries into the apparatus XML file |
 | `/api/apparatus/entry/<id>` | PUT | Update an existing entry in the in-memory apparatus |
 | `/api/sigla-mapping` | GET | Return the witness-to-prefix mapping |
+| `/api/apparatus/introduction` | POST | The apparatus introduction (`listApp/desc`) as `{html, text}` or null, and whether the file has a `<listApp>` |
+| `/api/apparatus/introduction/save` | POST | Save the introduction from editor HTML (italics → `<mentioned>`); empty text removes it |
 | `/api/apparatus/emendation-check` | POST | For a lemma `target`: lifted target, whether it is emended, emended and uncorrected text |

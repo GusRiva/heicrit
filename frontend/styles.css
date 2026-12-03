@@ -786,6 +786,74 @@ main {
     font-style: italic;
 }
 
+/* Apparatus introduction dialog (Edit -> Apparatus Introduction...) */
+.intro-dialog-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+}
+
+.intro-dialog {
+    background: white;
+    width: min(640px, 92vw);
+    max-height: 85vh;
+    display: flex;
+    flex-direction: column;
+    padding: 1.25rem 1.5rem;
+    border-radius: 0.5rem;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+}
+
+.intro-dialog h3 {
+    margin: 0;
+}
+
+.intro-dialog-file {
+    color: #6c757d;
+    font-size: 0.85rem;
+    margin: 0.15rem 0 0.75rem;
+}
+
+.intro-dialog-editor {
+    flex: 1;
+    min-height: 10rem;
+    overflow-y: auto;
+    padding: 0.6rem 0.75rem;
+    border: 1px solid #ced4da;
+    border-radius: 0.25rem;
+    line-height: 1.5;
+    outline: none;
+    cursor: text;
+}
+
+.intro-dialog-editor:focus {
+    border-color: #007bff;
+    box-shadow: 0 0 0 2px rgba(0, 123, 255, 0.15);
+}
+
+.intro-dialog-editor:empty::before {
+    content: attr(data-placeholder);
+    color: #adb5bd;
+    font-style: italic;
+}
+
+.intro-dialog-hint {
+    color: #6c757d;
+    font-size: 0.8rem;
+    margin-top: 0.4rem;
+}
+
+.intro-dialog-buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-top: 1rem;
+}
+
 .apparatus-note-save-btn {
     display: none;
     vertical-align: middle;

@@ -4,6 +4,13 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## Unreleased
 
+### Apparatus introduction
+- **Edit → Apparatus Introduction…** opens a dialog for an introductory
+  comment to the whole apparatus, saved as `<desc>`, the first child of
+  `<listApp>` (italics as `<mentioned>`, as in notes).
+- Re-sorting entries by verse after creating one no longer assumes every
+  child of `<listApp>` is an `<app>`, so the `<desc>` stays first.
+
 ### Help
 - A user guide inside the app: **Help → HeiCrit Help** (F1) or the "?" button
   at the right end of the toolbar opens it in a small window

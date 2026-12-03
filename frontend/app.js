@@ -104,7 +104,8 @@ class HeiCritApp {
             'switch-apparatus-file': () => this.switchApparatusFile(),
             'open-file': () => this.openFile(),
             'save-as-file': () => this.saveAsFile(),
-            'save-file': () => this.saveFile()
+            'save-file': () => this.saveFile(),
+            'apparatus-introduction': () => this.openIntroductionDialog()
         };
         window.electronAPI.onMenuAction((action) => menuActions[action]?.());
     }
@@ -1270,6 +1271,7 @@ class HeiCritApp {
         document.getElementById('reloadTextsIcon').addEventListener('click', () => this.reloadTexts());
         document.getElementById('openHelpIcon').addEventListener('click', () => this.openHelp());
         document.getElementById('openHelp').addEventListener('click', () => this.openHelp());
+        document.getElementById('apparatusIntroduction').addEventListener('click', () => this.openIntroductionDialog());
 
         // Global "n" shortcut for New Entry (mirrors clicking the button,
         // including its "Finish" toggle once in creation mode). Ignored
@@ -2897,12 +2899,7 @@ class HeiCritApp {
                 console.warn('[notes] no save button found as nextElementSibling of', noteEl);
             }
 
-            noteEl.addEventListener('keydown', (e) => {
-                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'i') {
-                    e.preventDefault();
-                    document.execCommand('italic');
-                }
-            });
+            this.bindItalicShortcut(noteEl);
 
             // Show the save button only while the note is focused (per the
             // requested UX), and save on blur too as a fallback.
@@ -2928,6 +2925,136 @@ class HeiCritApp {
                 });
             }
         });
+    }
+
+    // Ctrl/Cmd+I toggles italics in a contenteditable field; on save the
+    // backend stores italics as <mentioned> (apparatus.py's html_note_to_tei).
+    bindItalicShortcut(el) {
+        el.addEventListener('keydown', (e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'i') {
+                e.preventDefault();
+                document.execCommand('italic');
+            }
+        });
+    }
+
+    // The apparatus introduction: a <desc>, first child of <listApp>, edited
+    // in a dialog from Edit -> Apparatus Introduction... (native menu or the
+    // HTML Edit dropdown). Italics only, like the entry notes.
+    async openIntroductionDialog() {
+        const tab = this.tabs.get(this.activeTabId);
+        if (!tab || tab.type !== 'project' || !tab.data?.apparatusFile) {
+            this.showErrorPopup('Apparatus Introduction', 'Open a project first.');
+            return;
+        }
+        if (document.querySelector('.intro-dialog-overlay')) return;
+
+        let response;
+        try {
+            response = await this.apiRequest('/apparatus/introduction', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    apparatus_file: tab.data.apparatusFile,
+                    project_directory: tab.data.projectDirectory
+                })
+            });
+        } catch (error) {
+            this.showErrorPopup('Apparatus Introduction', `Could not read the introduction: ${error.message}`);
+            return;
+        }
+        if (!response.success) {
+            this.showErrorPopup('Apparatus Introduction', response.error || 'Could not read the introduction.');
+            return;
+        }
+
+        const fileName = tab.data.apparatusFile.split('/').pop();
+        const overlay = document.createElement('div');
+        overlay.className = 'intro-dialog-overlay';
+        const dialog = document.createElement('div');
+        dialog.className = 'intro-dialog';
+        dialog.setAttribute('role', 'dialog');
+        dialog.setAttribute('aria-modal', 'true');
+        dialog.setAttribute('aria-labelledby', 'intro-dialog-title');
+        dialog.innerHTML = `
+            <h3 id="intro-dialog-title">Apparatus Introduction</h3>
+            <div class="intro-dialog-file">${this.escapeHtml(fileName)}</div>
+            ${response.has_list_app
+                ? `<div class="intro-dialog-editor" contenteditable="true" spellcheck="true"
+                        data-placeholder="Introductory comment for the whole apparatus"></div>
+                   <div class="intro-dialog-hint">Ctrl/Cmd+I: italics. Leave empty to remove the introduction.</div>`
+                : `<p class="intro-dialog-message">This apparatus file has no &lt;listApp&gt; element, so it cannot hold an introduction.</p>`}
+            <div class="intro-dialog-buttons">
+                <button type="button" class="apparatus-btn apparatus-btn-secondary intro-dialog-cancel">${response.has_list_app ? 'Cancel' : 'Close'}</button>
+                ${response.has_list_app ? '<button type="button" class="apparatus-btn intro-dialog-save">Save</button>' : ''}
+            </div>`;
+        overlay.appendChild(dialog);
+        document.body.appendChild(overlay);
+
+        const editor = dialog.querySelector('.intro-dialog-editor');
+        const saveBtn = dialog.querySelector('.intro-dialog-save');
+        const cancelBtn = dialog.querySelector('.intro-dialog-cancel');
+        if (editor) {
+            editor.innerHTML = response.introduction?.html || '';
+            this.bindItalicShortcut(editor);
+        }
+        const initialHtml = editor ? editor.innerHTML : '';
+
+        const close = () => {
+            document.removeEventListener('keydown', onKeydown, true);
+            overlay.remove();
+        };
+        const closeIfConfirmed = () => {
+            if (editor && editor.innerHTML !== initialHtml
+                && !confirm('Discard your changes to the apparatus introduction?')) {
+                return;
+            }
+            close();
+        };
+        const onKeydown = (e) => {
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                e.stopPropagation();
+                closeIfConfirmed();
+            } else if (e.target === editor) {
+                // Keep app-wide shortcuts (N, 1-9, ...) out of the editor.
+                e.stopPropagation();
+            }
+        };
+        document.addEventListener('keydown', onKeydown, true);
+        cancelBtn.addEventListener('click', closeIfConfirmed);
+        overlay.addEventListener('mousedown', (e) => {
+            if (e.target === overlay) closeIfConfirmed();
+        });
+
+        if (saveBtn) {
+            saveBtn.addEventListener('click', async () => {
+                saveBtn.disabled = true;
+                try {
+                    const saved = await this.apiRequest('/apparatus/introduction/save', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            apparatus_file: tab.data.apparatusFile,
+                            project_directory: tab.data.projectDirectory,
+                            html: editor.innerHTML.trim()
+                        })
+                    });
+                    if (!saved.success) {
+                        saveBtn.disabled = false;
+                        this.showErrorPopup('Apparatus Introduction', saved.error || 'Failed to save the introduction.');
+                        return;
+                    }
+                    close();
+                    this.updateStatus(saved.introduction ? 'Introduction saved' : 'Introduction removed', 'success');
+                } catch (error) {
+                    saveBtn.disabled = false;
+                    this.showErrorPopup('Apparatus Introduction', `Error saving the introduction: ${error.message}`);
+                }
+            });
+        }
+
+        (editor || cancelBtn).focus();
     }
 
     async saveEntryNote(tabId, noteEl, saveBtn) {

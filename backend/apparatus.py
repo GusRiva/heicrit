@@ -75,16 +75,64 @@ def _copy_html_into_note(html_element, note_element) -> None:
         _append_text(note_element, child.tail)
 
 
-def html_note_to_tei(note_html: str) -> et.Element:
+def html_note_to_tei(note_html: str, tag: str = 'note') -> et.Element:
     """
     Convert an edited note's HTML (from the frontend's contenteditable note
-    field) into a TEI <note> element, the inverse of _inline_to_html's
-    <mentioned> -> <i> mapping used to display it.
+    field) into a TEI <note> element (or another inline-content element,
+    e.g. the apparatus introduction's <desc>), the inverse of
+    _inline_to_html's <mentioned> -> <i> mapping used to display it.
     """
     wrapper = lxml_html.fragment_fromstring(f'<div>{note_html}</div>', create_parent=False)
-    note_element = et.Element(f'{{{TEI_NS}}}note')
+    note_element = et.Element(f'{{{TEI_NS}}}{tag}')
     _copy_html_into_note(wrapper, note_element)
     return note_element
+
+
+# The apparatus introduction: a <desc> as the first child of <listApp>,
+# inline content only, italics as <mentioned> (like the entry notes).
+def _introduction_desc(list_app):
+    return next((c for c in list_app if isinstance(c.tag, str) and c.tag == f'{{{TEI_NS}}}desc'), None)
+
+
+def get_introduction(root) -> dict[str, str] | None:
+    """The apparatus introduction as {'html', 'text'}, or None if there is none."""
+    list_app = root.find('.//tei:listApp', namespaces=ns) if root is not None else None
+    desc = _introduction_desc(list_app) if list_app is not None else None
+    if desc is None:
+        return None
+    return {'html': _inline_to_html(desc).strip(), 'text': ''.join(desc.itertext()).strip()}
+
+
+def set_introduction(root, introduction_html: str) -> bool:
+    """
+    Replace the apparatus introduction with introduction_html (contenteditable
+    HTML, italics -> <mentioned>); empty text removes it. Returns False if the
+    file has no <listApp> to hold it.
+    """
+    list_app = root.find('.//tei:listApp', namespaces=ns) if root is not None else None
+    if list_app is None:
+        return False
+    old = _introduction_desc(list_app)
+    while old is not None:
+        list_app.remove(old)
+        old = _introduction_desc(list_app)
+
+    desc = html_note_to_tei(introduction_html or '', 'desc')
+    text = ''.join(desc.itertext())
+    if not text.strip():
+        return True
+    # Trim the edges, keeping inner spacing (and any italics) intact.
+    if desc.text:
+        desc.text = desc.text.lstrip()
+    last = desc[-1] if len(desc) else None
+    if last is not None and last.tail:
+        last.tail = last.tail.rstrip()
+    elif last is None and desc.text:
+        desc.text = desc.text.rstrip()
+    # Same indentation as the first entry, so the file stays pretty-printed.
+    desc.tail = list_app.text if (list_app.text or '').strip() == '' and list_app.text else None
+    list_app.insert(0, desc)
+    return True
 
 
 # Variant types the new-format write path accepts.
