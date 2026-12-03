@@ -80,8 +80,46 @@ function createWindow() {
     // Handle window closed
     mainWindow.on('closed', () => {
         mainWindow = null;
+        // A lone help window shouldn't keep the app (and backend) running.
+        if (helpWindow) helpWindow.close();
     });
 }
+
+// The user guide (frontend/help.html) in its own small window - one at a
+// time: asking again brings the open one to the front. Opened from the
+// Help menu and, via preload.js's openHelp, from the toolbar's "?" button.
+let helpWindow = null;
+
+function openHelpWindow() {
+    if (helpWindow) {
+        if (helpWindow.isMinimized()) helpWindow.restore();
+        helpWindow.focus();
+        return;
+    }
+    helpWindow = new BrowserWindow({
+        width: 760,
+        height: 720,
+        minWidth: 420,
+        minHeight: 300,
+        title: 'HeiCrit Help',
+        autoHideMenuBar: true,
+        webPreferences: {
+            nodeIntegration: false,
+            contextIsolation: true,
+            sandbox: true
+        },
+        icon: path.join(__dirname, 'assets', 'icon.png')
+    });
+    helpWindow.setMenu(null);
+    // The guide only links within itself.
+    helpWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    helpWindow.loadFile(path.join(__dirname, '..', 'frontend', 'help.html'));
+    helpWindow.on('closed', () => {
+        helpWindow = null;
+    });
+}
+
+ipcMain.on('help:open', () => openHelpWindow());
 
 function sendMenuAction(action) {
     if (mainWindow) {
@@ -152,7 +190,13 @@ function createMenu() {
                 { role: 'togglefullscreen' }
             ]
         },
-        { role: 'windowMenu' }
+        { role: 'windowMenu' },
+        {
+            role: 'help',
+            submenu: [
+                { label: 'HeiCrit Help', accelerator: 'F1', click: () => openHelpWindow() }
+            ]
+        }
     ];
 
     Menu.setApplicationMenu(Menu.buildFromTemplate(template));

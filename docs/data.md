@@ -213,8 +213,10 @@ The base text may carry editorial emendations: `<choice><sic>…</sic><corr>…<
 
 When an `<app>`'s `@target` span contains an emendation, it is processed twice:
 
-1. **Lemma** — the emended text, emended parts in italics: `*K*atzen`; in-word surplus becomes `[ ]` (`grau[ ]`); a whole-token surplus target (`a:surplus_1`) becomes a gap, `*vor* grau`; a token-spanning choice (`a:choice_1`) shows its corr tokens, `*keine Hunde*`.
-2. **First reading after `]`** — the base text's own uncorrected reading, attributed to the base witness plus every `hc:BaseTextSupportingVariant` reading: `*K*atzen] Tatzen A B, Katzen C, om. D`.
+1. **Lemma** — the emended text, emended parts in italics: `*K*atzen`; in-word surplus is dropped (`grau`); a whole-token surplus target (`a:surplus_1`) becomes a gap, `*vor* grau`; a token-spanning choice (`a:choice_1`) shows its corr tokens, `*keine Hunde*`.
+2. **Uncorrected base reading** — the base text's own reading, attributed to the base witness plus every `hc:BaseTextSupportingVariant` reading.
+
+The display order after `]` is: first the sigla of every `hc:CorrectionVariant` reading (the source of the emendation), merged into one group, without their text and never abbreviated as *rel.*; then the uncorrected base reading; then all other readings: `*K*atzen] C, Tatzen A B, om. D`. Without a correction reading (a conjecture) the line starts with the base reading (`*K*atzen] Tatzen A`). Readings are separated by commas.
 
 The typology of the other readings never depends on whether the base text is emended. Two extra `rdg/@ana` values:
 
@@ -225,13 +227,13 @@ The typology of the other readings never depends on whether the base text is eme
 
 Not treated as emendations: `<supplied>` beside an `<orig>` in a `<choice>` (reconstruction of illegible text) and a standalone `<sic>` without `<corr>`.
 
-A reading covering all remaining witnesses with text at the location (at least two) is printed as **rel.** and moved last (`Tatzen A, om. D, Katzen rel.`). This applies to every entry. A `<rdg>` without `@wit` gets its witnesses from its `<ptr>` prefixes.
+A reading covering all remaining witnesses with text at the location (at least two) is printed as **rel.** and moved last (`Tatzen] om. D, Katzen rel.`). This applies to every entry except the source-of-emendation sigla. A `<rdg>` without `@wit` gets its witnesses from its `<ptr>` prefixes.
 
 **Main witness.** In a reading of several witnesses, the first `<ptr>` child of the `<rdg>` names the main witness. The reading's text is taken from it, and its siglum is listed first, whatever the order in `@wit` (`<rdg wit="#b #c"><ptr target="c:w_5_2"/><ptr target="b:w_5_2"/></rdg>` shows C's wording as `… C B`). The backend reports it as the reading's `main_wit` and lists it first in `attributes.wit`. In the UI, clicking another siglum of a saved entry makes that witness the main one: `POST /apparatus/reading/main-witness` moves its `<ptr>`s first and its id first in `@wit`. In New/Edit Entry mode the *Main* select picks it, defaulting to the first witness selected. Transposition readings (`<link>`s) have no main witness.
 
-**Emendations without an `<app>`** are never silent: for every emendation in the base text that no `<app>` target covers (neither the emendation nor any of its tokens), the backend generates a provisional entry by the same rules (`Nachts[ ] ] Nachtss A`). Generated entries are only shown, never written to the file. They carry `is_generated: True` and `id: None`, and come from `apparatus.get_generated_entries()`, while `get_entries()` keeps returning only the real `<app>` entries, whose positions the write routes rely on. Responses to the frontend use `get_display_entries()` (real entries followed by generated ones). In the UI they are marked *not saved*, can't be dragged, edited or deleted, and their **Create Entry** button starts creation mode with the lemma preselected. Once an `<app>` records the emendation, the generated entry disappears.
+**Emendations without an `<app>`** are never silent: for every emendation in the base text that no `<app>` target covers (neither the emendation nor any of its tokens), the backend generates a provisional entry by the same rules (`Nachts] Nachtss A`). Generated entries are only shown, never written to the file. They carry `is_generated: True` and `id: None`, and come from `apparatus.get_generated_entries()`, while `get_entries()` keeps returning only the real `<app>` entries, whose positions the write routes rely on. Responses to the frontend use `get_display_entries()` (real entries followed by generated ones). In the UI they are marked *not saved*, can't be dragged, edited or deleted, and their **Create Entry** button starts creation mode with the lemma preselected. Once an `<app>` records the emendation, the generated entry disappears.
 
-An empty `<corr/>` (deleting its `<sic>`) is marked `[ ]` in the lemma, like an in-word `<surplus>`. A token-spanning `<choice>` without an `xml:id` is addressed as a range over both its sides.
+An empty `<corr/>` (deleting its `<sic>`) is dropped from the lemma, like an in-word `<surplus>`. A token-spanning `<choice>` without an `xml:id` is addressed as a range over both its sides.
 
 When creating an entry, selecting exactly the tokens of a whole-token `<surplus>` or of one side of a token-spanning `<choice>` stores the container's id as `@target`. A reading's variant type left on *auto* is Addition, Omission or Substitution, decided only by whether word tokens or gap positions are selected on either side; the readings' text is never compared. `hc:CorrectionVariant` and `hc:BaseTextSupportingVariant` are always set by hand, and the variant-type select only offers them when the lemma is an emended span (checked via `/api/apparatus/emendation-check`).
 

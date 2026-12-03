@@ -12,5 +12,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     openDirectoryDialog: () => ipcRenderer.invoke('dialog:open-project-directory'),
     openFileDialog: () => ipcRenderer.invoke('dialog:open-file'),
     saveFileDialog: (options) => ipcRenderer.invoke('dialog:save-file', options),
-    rereadProjectDirectory: (directoryPath) => ipcRenderer.invoke('project:reread-directory', directoryPath)
+    rereadProjectDirectory: (directoryPath) => ipcRenderer.invoke('project:reread-directory', directoryPath),
+    // Opens the user guide window (electron/main.js's openHelpWindow).
+    openHelp: () => ipcRenderer.send('help:open')
 });

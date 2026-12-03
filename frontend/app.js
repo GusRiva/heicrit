@@ -109,6 +109,17 @@ class HeiCritApp {
         window.electronAPI.onMenuAction((action) => menuActions[action]?.());
     }
 
+    // The user guide (help.html) in a small separate window: a native one
+    // under Electron (electron/main.js's openHelpWindow), a popup otherwise.
+    openHelp() {
+        if (window.electronAPI?.openHelp) {
+            window.electronAPI.openHelp();
+            return;
+        }
+        const popup = window.open('help.html', 'heicrit-help', 'width=760,height=720');
+        popup?.focus();
+    }
+
     // Tab Management Methods
     createTab(type, title, content = null, data = null) {
         const tabId = `tab-${this.nextTabId++}`;
@@ -1257,6 +1268,8 @@ class HeiCritApp {
         document.getElementById('switchApparatusFileIcon').addEventListener('click', () => this.switchApparatusFile());
         document.getElementById('editSynopticMapIcon').addEventListener('click', () => this.openSynopticEditor());
         document.getElementById('reloadTextsIcon').addEventListener('click', () => this.reloadTexts());
+        document.getElementById('openHelpIcon').addEventListener('click', () => this.openHelp());
+        document.getElementById('openHelp').addEventListener('click', () => this.openHelp());
 
         // Global "n" shortcut for New Entry (mirrors clicking the button,
         // including its "Finish" toggle once in creation mode). Ignored
@@ -2658,8 +2671,8 @@ class HeiCritApp {
                 // Readings with witnesses
                 const readingParts = this.buildApparatusReadingParts(entry);
                 if (readingParts.length > 0) {
-                    // Join readings with semicolons
-                    html += readingParts.join(' ;');
+                    // Join readings with commas (each part starts with a space)
+                    html += readingParts.join(',');
                 } else if (!entry.readings || entry.readings.length === 0) {
                     // When there is only lemma (not when the only readings
                     // are hidden hc:BaseTextSupportingVariant ones)
@@ -2726,24 +2739,38 @@ class HeiCritApp {
         // One "reading sigla" string per displayed reading.
         //
         // Emendations (entry.is_emendation): the lemma shows the emended
-        // text, so the base text's own uncorrected reading comes first,
-        // attributed to the base witness plus every hc:BaseTextSupportingVariant
-        // reading ("*K*atzen] Tatzen A B"). Those supporting readings are
-        // never shown on their own - without an emendation they merely
-        // agree with the lemma.
+        // text. Right after the bracket come the sigla of the readings
+        // marked hc:CorrectionVariant (the source of the emendation) - merged
+        // into one group, without their text and never abbreviated "rel.".
+        // Then the base text's own uncorrected reading, attributed to the
+        // base witness plus every hc:BaseTextSupportingVariant reading, then
+        // all other readings ("*K*atzen] C, Tatzen A B, om. D"). Supporting
+        // readings are never shown on their own - without an emendation they
+        // merely agree with the lemma.
         //
         // A reading covering ALL remaining witnesses (at least two) is
-        // abbreviated "rel." and moved last ("Tatzen A, om. D, Katzen rel.").
+        // abbreviated "rel." and moved last ("Tatzen] om. D, Katzen rel.").
+        const witnessIdsOf = r => this.witnessIdsFromWit(r.attributes?.wit || r.wit);
+        const isCorrection = r => entry.is_emendation && this.anaTokens(r).includes('hc:CorrectionVariant');
+
+        const correctionIds = [];
+        (entry.readings || []).forEach(reading => {
+            if (!isCorrection(reading)) return;
+            witnessIdsOf(reading).forEach(id => {
+                if (!correctionIds.includes(id)) correctionIds.push(id);
+            });
+        });
+
         const readings = [];
         if (entry.is_emendation && entry.base_reading) {
             readings.push({ reading: entry.base_reading, isBase: true });
         }
         (entry.readings || []).forEach((reading, readingIndex) => {
             if (this.anaTokens(reading).includes('hc:BaseTextSupportingVariant')) return;
+            if (isCorrection(reading)) return;
             readings.push({ reading, isBase: false, readingIndex });
         });
 
-        const witnessIdsOf = r => this.witnessIdsFromWit(r.attributes?.wit || r.wit);
         const relevant = this.getEntryRelevantWitnessIds(entry);
         const relevantSet = new Set(relevant);
         const isTransposition = (entry.readings || []).some(r => this.anaTokens(r).includes('hc:TranspositionVariant'));
@@ -2754,9 +2781,10 @@ class HeiCritApp {
 
         let relIndex = -1;
         if (!isTransposition && !isVerseAddition) {
-            const citedElsewhere = index => new Set(
-                readings.filter((_, i) => i !== index).flatMap(r => witnessIdsOf(r.reading))
-            );
+            const citedElsewhere = index => new Set([
+                ...correctionIds,
+                ...readings.filter((_, i) => i !== index).flatMap(r => witnessIdsOf(r.reading))
+            ]);
             relIndex = readings.findIndex((r, index) => {
                 if (r.isBase) return false;
                 const ids = witnessIdsOf(r.reading);
@@ -2777,7 +2805,7 @@ class HeiCritApp {
         // one (see setMainWitness).
         const canChooseMain = !entry.is_generated && !entry.is_placeholder && !isTransposition && entry.id;
 
-        return ordered.map(({ reading, isBase, readingIndex }) => {
+        const parts = ordered.map(({ reading, isBase, readingIndex }) => {
             const readingHtml = reading.html ?? this.escapeHtml(reading.text);
             const isRel = relIndex >= 0 && reading === readings[relIndex].reading;
             const ids = witnessIdsOf(reading);
@@ -2803,6 +2831,11 @@ class HeiCritApp {
             }
             return readingPart;
         });
+
+        if (correctionIds.length > 0) {
+            parts.unshift(` <em class="apparatus-witnesses">${this.escapeHtml(this.formatSigla(correctionIds))}</em>`);
+        }
+        return parts;
     }
 
     async setMainWitness(tabId, siglumEl) {

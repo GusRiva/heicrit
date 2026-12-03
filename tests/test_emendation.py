@@ -35,15 +35,15 @@ def entries(apparatus):
     ('a:w_2_4', '<em>K</em>atzen', 'Tatzen', ['a']),
     # supporting witness B joins the base reading: Tatzen A B
     ('a:w_3_4', '<em>K</em>atzen', 'Tatzen', ['a', 'b']),
-    # surplus inside a word: grau[ ] ] grauenhaft A
-    ('a:w_4_5', 'grau[ ]', 'grauenhaft', ['a']),
+    # surplus inside a word, dropped: grau] grauenhaft A
+    ('a:w_4_5', 'grau', 'grauenhaft', ['a']),
     # whole-token surplus: *vor* grau ] Katzen A
     ('a:surplus_1', '<em>vor</em> grau', 'Katzen', ['a']),
     # token-spanning choice: *keine Hunde* ] alle Katzen A
     ('a:choice_1', '<em>keine Hunde</em>', 'alle Katzen', ['a']),
-    # mixed: al*l*e] ale A; *K*atz[ ]*e*n] Tatzzn A
+    # mixed: al*l*e] ale A; *K*atz*e*n] Tatzzn A
     ('a:w_7_3', 'al<em>l</em>e', 'ale', ['a']),
-    ('a:w_7_4', '<em>K</em>atz[ ]<em>e</em>n', 'Tatzzn', ['a']),
+    ('a:w_7_4', '<em>K</em>atz<em>e</em>n', 'Tatzzn', ['a']),
 ])
 def test_emended_lemma_and_base_reading(entries, target, lemma_html, base_text, base_wits):
     entry = entries[target]
@@ -150,7 +150,7 @@ def test_generated_entry_for_unrecorded_emendation(apparatus):
     # although another emendation in the same line (choice_1) has one
     generated = apparatus.get_generated_entries()
     assert [(e['target'], e['loc'], e['corresp'], e['lemma']['html'], e['base_reading']['text'])
-            for e in generated if e['loc'] == '6'] == [('a:w_6_1', '6', 'a:l_6', 'Nachts[ ]', 'Nachtss')]
+            for e in generated if e['loc'] == '6'] == [('a:w_6_1', '6', 'a:l_6', 'Nachts', 'Nachtss')]
     entry = generated[0]
     assert entry['is_generated'] and entry['id'] is None and entry['readings'] == []
     assert entry['base_reading']['wit_ids'] == ['a']
@@ -182,7 +182,7 @@ def test_no_generated_entries_once_everything_is_recorded():
 
 @pytest.mark.parametrize('loc, lemma_html, base_html', [
     ('281', '<em>was</em>', '<i>om.</i>'),             # supplied word
-    ('345', 'geriete[ ]', 'gerieter'),                  # empty <corr/> deletes
+    ('345', 'geriete', 'gerieter'),                    # empty <corr/> deletes
     ('480', '<em>si</em>', '<i>om.</i>'),               # word inside an id-less <corr>, long s normalized
     ('530', '<em>und fro</em>', 'unfro'),               # id-less token-spanning choice
     ('602', 'un<em>d</em>', 'Un'),                      # no whitespace leaking from <choice>; lemma uses <reg>

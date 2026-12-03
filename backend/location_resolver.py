@@ -146,8 +146,7 @@ def _render_token(element, mode: str = DIPLOMATIC) -> tuple[str, str]:
       uncorrected reading): the source as transmitted - <sic> and <surplus>
       kept, <corr> and <supplied> dropped.
     - EMENDED (the lemma of an emended base-text span): the edited text -
-      <sic> dropped, <corr>/<supplied> shown in italics, <surplus> replaced
-      by "[ ]" at its position.
+      <sic> dropped, <corr>/<supplied> shown in italics, <surplus> dropped.
 
     Scribal corrections, as in the Location Details rows: <add> underlined
     (class syn-add) in every mode; <del> struck through (syn-del) except in
@@ -198,21 +197,16 @@ def _render_token(element, mode: str = DIPLOMATIC) -> tuple[str, str]:
                     walk(child)
             elif tag == 'corr' and _in_correction_choice(child):
                 if is_emended_mode(mode):
+                    # An empty <corr/> deletes its <sic>: nothing shown,
+                    # like an in-word <surplus>.
                     if ''.join(child.itertext()).strip():
                         walk_wrapped(child, 'em')
-                    else:
-                        # An empty <corr/> deletes its <sic> - marked like
-                        # an in-word <surplus>.
-                        text_parts.append('[ ]')
-                        html_parts.append('[ ]')
             elif tag == 'supplied' and not _is_reconstruction_supplied(child):
                 if is_emended_mode(mode):
                     walk_wrapped(child, 'em')
             elif tag == 'surplus':
-                if is_emended_mode(mode):
-                    text_parts.append('[ ]')
-                    html_parts.append('[ ]')
-                else:
+                # Text the editor deletes: gone from the emended text.
+                if not is_emended_mode(mode):
                     walk(child)
             elif tag == 'emph':
                 walk_wrapped(child, 'em')

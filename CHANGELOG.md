@@ -4,6 +4,19 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## Unreleased
 
+### Help
+- A user guide inside the app: **Help → HeiCrit Help** (F1) or the "?" button
+  at the right end of the toolbar opens it in a small window
+  (`frontend/help.html`).
+
+### Apparatus display
+- Readings after the lemma are separated by commas instead of semicolons.
+- Emendations: right after `]` come the sigla of the source of emendation
+  (`hc:CorrectionVariant` readings, merged, without their text), then the
+  base text's uncorrected reading, then all other readings
+  (`*K*atzen] C, Tatzen A B, om. D`).
+- Text the editor deletes (in-word `<surplus>`, empty `<corr/>`) is no longer
+  marked `[ ]` in the lemma; it is simply left out (`grau] grauenhaft A`).
 
 ## v0.3.1 - 2026-11-24
 

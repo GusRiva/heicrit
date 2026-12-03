@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HeiCrit Help</title>
+    <!-- Self-contained (no web fonts or CDN) so the help works offline.
+         Opened by the Help menu / toolbar "?" button: electron/main.js's
+         openHelpWindow, or window.open in the plain-browser deployment. -->
+    <style>
+        @font-face {
+            font-family: 'Junicode';
+            src: url('fonts/junicode-1.002/Junicode.ttf') format('truetype');
+        }
+        :root {
+            --text: #2c3e50;
+            --muted: #5d6d7e;
+            --accent: #34495e;
+            --link: #2471a3;
+            --rule: #d5dbdb;
+            --code-bg: #f2f4f4;
+        }
+        * { box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
+        body {
+            margin: 0;
+            font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            color: var(--text);
+            background: #fff;
+        }
+        header {
+            position: sticky;
+            top: 0;
+            background: var(--accent);
+            color: #ecf0f1;
+            padding: 0.6rem 1.25rem;
+            z-index: 1;
+        }
+        header h1 { margin: 0; font-size: 1.1rem; font-weight: 600; }
+        main { max-width: 46rem; margin: 0 auto; padding: 1rem 1.25rem 3rem; }
+        nav.toc {
+            border: 1px solid var(--rule);
+            border-radius: 6px;
+            padding: 0.6rem 1rem;
+            margin-bottom: 1.5rem;
+            columns: 2;
+            column-gap: 2rem;
+        }
+        nav.toc a { display: block; padding: 0.1rem 0; }
+        a { color: var(--link); text-decoration: none; }
+        a:hover { text-decoration: underline; }
+        h2 {
+            font-size: 1.2rem;
+            margin: 2rem 0 0.5rem;
+            padding-top: 0.5rem;
+            border-top: 1px solid var(--rule);
+            scroll-margin-top: 3rem;
+        }
+        h3 { font-size: 1rem; margin: 1.25rem 0 0.4rem; scroll-margin-top: 3rem; }
+        p, ul, ol { margin: 0.4rem 0 0.8rem; }
+        li { margin: 0.2rem 0; }
+        code, kbd {
+            font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+            font-size: 0.88em;
+            background: var(--code-bg);
+            border-radius: 3px;
+            padding: 0.05em 0.3em;
+        }
+        kbd { border: 1px solid var(--rule); border-bottom-width: 2px; }
+        .app {
+            font-family: 'Junicode', Georgia, serif;
+            font-size: 1.05em;
+            background: var(--code-bg);
+            border-radius: 3px;
+            padding: 0.1em 0.4em;
+            white-space: nowrap;
+        }
+        table { border-collapse: collapse; margin: 0.5rem 0 1rem; width: 100%; }
+        th, td { border: 1px solid var(--rule); padding: 0.3rem 0.6rem; text-align: left; vertical-align: top; }
+        th { background: var(--code-bg); font-weight: 600; }
+        .note { color: var(--muted); font-size: 0.93em; }
+    </style>
+</head>
+<body>
+    <header><h1>HeiCrit: User Guide</h1></header>
+    <main>
+        <p>HeiCrit is an editor for the critical apparatus of a scholarly edition. It shows a <strong>base text</strong>, the text of every other <strong>witness</strong> at the same place (aligned by a <strong>synoptic map</strong>), and lets you record the variant readings as apparatus entries.</p>
+
+        <nav class="toc">
+            <a href="#start">Opening a project</a>
+            <a href="#workspace">The workspace</a>
+            <a href="#reading">Reading the apparatus</a>
+            <a href="#navigate">Moving between entries</a>
+            <a href="#create">Creating an entry</a>
+            <a href="#verses">Whole-verse entries</a>
+            <a href="#transposition">Transpositions</a>
+            <a href="#emendation">Emendations</a>
+            <a href="#main-witness">Main witness of a reading</a>
+            <a href="#edit">Editing, deleting, reordering</a>
+            <a href="#notes">Notes</a>
+            <a href="#punctuation">Editing punctuation</a>
+            <a href="#reload">Reloading texts</a>
+            <a href="#synopsis">Synoptic Map Editor</a>
+            <a href="#saving">Saving</a>
+            <a href="#keys">Keyboard shortcuts</a>
+        </nav>
+
+        <h2 id="start">Opening a project</h2>
+        <p>A project is a folder with three subfolders:</p>
+        <ul>
+            <li><code>apparatus/</code>: the apparatus XML file(s), which list the witnesses and hold the entries;</li>
+            <li><code>texts/</code>: the TEI/XML transcriptions of the witnesses;</li>
+            <li><code>synopses/</code>: the synoptic map that aligns the witnesses.</li>
+        </ul>
+        <p>Choose <strong>File → Open Project</strong>, or click the folder icon in the toolbar, and select the project folder. If the folder holds several apparatus files, you are asked which one to open. If more than one synoptic map could apply, you are asked to choose one as well. The project then opens as a tab.</p>
+        <p><strong>File → Switch Apparatus File</strong> (the arrows icon) opens another apparatus file of the same project.</p>
+
+        <h2 id="workspace">The workspace</h2>
+        <ul>
+            <li><strong>Base Text</strong> (left): the base witness, continuously readable, with editorial emendations carried out. Each verse (or heading, paragraph, …) has its number or label in the margin: click it to go to that location. The active location is highlighted.</li>
+            <li><strong>Critical Apparatus</strong> (top right): all entries in text order. Click an entry to make it the active one.</li>
+            <li><strong>Location Details</strong> (bottom right): one row per witness, showing its text at the active location. This is where you select words to build entries; words that already have an entry have a grey background. The base-text row shows the normalized text; click the small <strong>▸</strong> next to its siglum to show its diplomatic (as transmitted) form as well.</li>
+        </ul>
+        <p>Scribal corrections are marked in the rows: additions are <u>underlined</u>, deletions <s>struck through</s>.</p>
+
+        <h2 id="reading">Reading the apparatus</h2>
+        <p>Each entry has the classical form <em>lemma</em> <code>]</code> <em>readings with their sigla</em>, the readings separated by commas:</p>
+        <p><span class="app">Katzen] Hatzen B, <i>om.</i> D, Kätzen rel.</span></p>
+        <ul>
+            <li><span class="app"><i>om.</i></span>: the witness omits the lemma.</li>
+            <li><span class="app">rel.</span> (<i>reliqui</i>): a reading shared by all remaining witnesses that have text here. It is always listed last.</li>
+            <li>A whole-verse entry shows only the verse number(s): <span class="app">5–6 <i>om.</i> H3</span>.</li>
+            <li>At an emendation the lemma is the corrected text, the corrected parts in <i>italics</i>. See <a href="#emendation">Emendations</a> for the order of the readings.</li>
+            <li>Entries marked <strong>not saved</strong> are suggestions, not yet in the file: emendations in the base text without an entry, and verses the synoptic map shows as missing in a witness. Select one and click <strong>Create Entry</strong> to record it.</li>
+        </ul>
+
+        <h2 id="navigate">Moving between entries</h2>
+        <ul>
+            <li><strong>← Previous</strong> / <strong>Next →</strong> step through the entries; the counter shows the position (e.g. <code>3 / 12</code>).</li>
+            <li><strong>Go to</strong>: type a location (verse) number and press <kbd>Enter</kbd> or <strong>Go</strong>.</li>
+            <li>Click an entry in the apparatus, or a verse number in the base text.</li>
+        </ul>
+        <p class="note">If you are in the middle of editing an entry, HeiCrit asks before moving away from it.</p>
+
+        <h2 id="create">Creating an entry</h2>
+        <ol>
+            <li>Go to the location and click <strong>New Entry</strong> (or press <kbd>N</kbd>). The button turns into <strong>Finish</strong>, and selectors for the reading group, the variant type and the main witness appear.</li>
+            <li><strong>Lemma</strong>: click the word(s) in the base-text row. They are highlighted green.</li>
+            <li><strong>Readings</strong>: switch to a reading group with the selector, with <em>+ New reading group</em>, or by pressing <kbd>1</kbd>–<kbd>9</kbd> (<kbd>0</kbd> goes back to the lemma). Then click the corresponding word(s) in the other witnesses' rows. Witnesses that share the same reading go into the same group. Each group has its own colour.</li>
+            <li><kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+click a word to select everything between it and the selection already made in that row.</li>
+            <li>For an <strong>addition</strong> or <strong>omission</strong>, click the gap between two words on the side that has nothing.</li>
+            <li>Click <strong>Finish</strong> to save, or <strong>Cancel</strong> to discard. If something is missing, a message says what to fix.</li>
+        </ol>
+        <p>With the variant type left on <em>auto</em>, the type follows from what you selected:</p>
+        <table>
+            <tr><th>Lemma</th><th>Reading</th><th>Variant type</th></tr>
+            <tr><td>word(s)</td><td>word(s)</td><td>Substitution</td></tr>
+            <tr><td>gap</td><td>word(s)</td><td>Addition</td></tr>
+            <tr><td>word(s)</td><td>gap</td><td>Omission</td></tr>
+        </table>
+        <p>The new entry is put in the right place in the file automatically, whatever order you work in.</p>
+
+        <h2 id="verses">Whole-verse entries</h2>
+        <p>In New Entry or Edit Entry mode, click a row's <strong>siglum</strong> instead of a word to select that witness's whole verse. The selection is kept when you move to the next location, so you can select a span of several verses. When saved, the type is set from the shape: no verse in the base text means an addition; no verse in the witness means an omission; otherwise it is a substitution.</p>
+
+        <h2 id="transposition">Transpositions</h2>
+        <ol>
+            <li>Select the lemma words in the base text.</li>
+            <li>Switch to a reading group and choose <strong>Transposition</strong> as its variant type.</li>
+            <li>Click the witness's words <strong>in the order that corresponds to the lemma words</strong>: the first click pairs with the first lemma word, and so on. Small numbers under the words show the pairing. Each witness must contribute exactly as many words as the lemma has.</li>
+        </ol>
+        <p>Witnesses with the same word order can share one reading group.</p>
+
+        <h2 id="emendation">Emendations</h2>
+        <p>When the base text is emended (<code>&lt;choice&gt;&lt;sic/&gt;&lt;corr/&gt;</code>, <code>&lt;supplied&gt;</code>, <code>&lt;surplus&gt;</code>), the lemma shows the corrected text. Text the editor deletes is simply left out. The readings are listed in this order:</p>
+        <ol>
+            <li>the sigla of the witnesses that are the <strong>source of the emendation</strong>, without repeating the word;</li>
+            <li>the <strong>uncorrected reading</strong> of the base text, with the base witness and every witness that agrees with it;</li>
+            <li>all other readings.</li>
+        </ol>
+        <p><span class="app"><i>K</i>atzen] C, Tatzen A B, <i>om.</i> D</span></p>
+        <p>To record this, set the variant type of a reading group by hand. These two choices are only offered when the lemma is an emended passage:</p>
+        <ul>
+            <li><strong>Source of emendation</strong>: the reading was used to correct the base text.</li>
+            <li><strong>Supports uncorrected base text</strong>: the witness agrees with the base text's uncorrected reading.</li>
+        </ul>
+        <p>Emendations that have no entry yet appear in the apparatus as <strong>not saved</strong>. Select one and click <strong>Create Entry</strong>; the lemma is already selected.</p>
+
+        <h2 id="main-witness">Main witness of a reading</h2>
+        <p>When several witnesses share a reading, the text shown is taken from its <strong>main witness</strong>, whose siglum comes first. To change it, click another siglum of that reading in the apparatus, or use the <strong>Main</strong> selector while creating or editing the entry.</p>
+
+        <h2 id="edit">Editing, deleting, reordering</h2>
+        <ul>
+            <li><strong>Edit Entry</strong>: change the selection as when creating, then click <strong>Finish</strong>. Transpositions cannot be edited; delete and re-create them.</li>
+            <li><strong>Delete Entry</strong>: removes the active entry after you confirm. This cannot be undone.</li>
+            <li><strong>Reorder</strong>: when a location has several entries, drag them by the <strong>⋮⋮</strong> handle.</li>
+        </ul>
+
+        <h2 id="notes">Notes</h2>
+        <p>Each entry has a small <strong>+</strong> area. Click it and type a note; <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>I</kbd> toggles italics. Click the check mark or anywhere else to save.</p>
+
+        <h2 id="punctuation">Editing punctuation</h2>
+        <p>Click <strong>Edit Punctuation</strong> above the base text. Small dots appear between the words: click one to insert a punctuation mark or toggle the space there. Click an existing mark to change or remove it. Click the button again to leave this mode.</p>
+
+        <h2 id="reload">Reloading texts</h2>
+        <p>If you corrected a transcription in another program, click <strong>Reload Texts</strong> (the circular arrow in the toolbar). The witness files are read again, and you stay on the same entry. An entry being created or edited is discarded after you confirm. The apparatus file is not touched.</p>
+
+        <h2 id="synopsis">Synoptic Map Editor</h2>
+        <p>The synoptic map says which element (usually a verse) of each witness corresponds to each location of the base text. With a project open, click <strong>Edit Synoptic Map</strong> (the table icon in the toolbar). It opens as a spreadsheet: one row per location, one column per witness.</p>
+        <ul>
+            <li>A cell holds the element id in that witness, e.g. <code>l_1</code>.</li>
+            <li><code>gap_…</code> marks a lacuna; <code>left(id)</code> / <code>right(id)</code> place the location just before or after an element.</li>
+            <li>Leave a cell empty if the witness has nothing here.</li>
+            <li><strong>+ Add Row</strong> adds a row at the end; fill in its <code>n</code> first.</li>
+            <li><strong>Save</strong> (or <kbd>Ctrl</kbd>+<kbd>S</kbd>) writes the map back to its file.</li>
+        </ul>
+        <table>
+            <tr><th>Key</th><th>Action</th></tr>
+            <tr><td><kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd></td><td>next / previous cell</td></tr>
+            <tr><td><kbd>Enter</kbd>, <kbd>↓</kbd> / <kbd>↑</kbd></td><td>cell below / above</td></tr>
+            <tr><td><kbd>Home</kbd> / <kbd>End</kbd></td><td>first / last cell of the row</td></tr>
+            <tr><td><kbd>Ctrl</kbd>+<kbd>D</kbd></td><td>copy the value from the cell above</td></tr>
+            <tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>save</td></tr>
+        </table>
+
+        <h2 id="saving">Saving</h2>
+        <p>Creating, editing, deleting and reordering entries and saving notes are written to the apparatus file at once. There is no separate save step for the apparatus.</p>
+
+        <h2 id="keys">Keyboard shortcuts</h2>
+        <table>
+            <tr><th>Key</th><th>Action</th></tr>
+            <tr><td><kbd>N</kbd></td><td>New Entry</td></tr>
+            <tr><td><kbd>1</kbd>–<kbd>9</kbd></td><td>switch to reading group 1–9 (while creating or editing)</td></tr>
+            <tr><td><kbd>0</kbd></td><td>switch back to the lemma</td></tr>
+            <tr><td><kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+click</td><td>select all words up to the clicked one</td></tr>
+            <tr><td><kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>I</kbd></td><td>italics in a note</td></tr>
+            <tr><td><kbd>F1</kbd></td><td>open this help</td></tr>
+        </table>
+    </main>
+</body>
+</html>

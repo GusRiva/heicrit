@@ -236,6 +236,11 @@ main {
     height: 16px;
 }
 
+/* Help sits apart at the right end of the toolbar. */
+.toolbar-icon-help {
+    margin-left: auto;
+}
+
 .workspace {
     flex: 1;
     display: flex;
