@@ -202,18 +202,20 @@ def test_lift_selection_of_one_side_of_idless_choice(ah_a):
 def test_example_line_without_any_app(apparatus):
     """
     Spec example "Emendationen ohne Apparateintrag" (line 8): the line has no
-    <app> at all, yet both emendations show up as generated entries -
-    *K*atzen] Tatzen A  and  *vor* grau] sehr A.
+    <app> at all, yet its emendations show up as a generated entry. The
+    deleted word (surplus_2) is cited with the word before it, which is
+    emended too - one entry, *K*atzen] Tatzen sehr A.
     """
     generated = [e for e in apparatus.get_generated_entries() if e['loc'] == '8']
     assert [(e['target'], e['corresp'], e['lemma']['html'], e['base_reading']['html'],
-             e['base_reading']['wit_ids'], e['readings']) for e in generated] == [
-        ('a:w_8_4', 'a:l_8', '<em>K</em>atzen', 'Tatzen', ['a'], []),
-        ('a:surplus_2', 'a:l_8', '<em>vor</em> grau', 'sehr', ['a'], []),
+             e['base_reading']['wit_ids'], e['readings'], e['is_surplus']) for e in generated] == [
+        ('a:range(w_8_4, w_8_5)', 'a:l_8', '<em>K</em>atzen', 'Tatzen sehr', ['a'], [], True),
     ]
-    # their lemma selections lift back to the same targets when the entry is
-    # created from them ("Create Entry"), so the generated entry disappears
-    assert generated[1]['lemma']['attributes']['corresp'] == 'a:w_8_5'
+    # its lemma selection is kept as it is when the entry is created from it
+    # ("Create Entry"), so the generated entry disappears
+    assert generated[0]['lemma']['attributes']['corresp'] == 'a:w_8_4 a:w_8_5'
+    assert apparatus.lift_emendation_target('a:range(w_8_4, w_8_5)') == 'a:range(w_8_4, w_8_5)'
+    # selecting the deleted word alone still lifts to the container
     assert apparatus.lift_emendation_target('a:w_8_5') == 'a:surplus_2'
 
 

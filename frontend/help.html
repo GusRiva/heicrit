@@ -95,6 +95,7 @@
             <a href="#verses">Whole-verse entries</a>
             <a href="#transposition">Transpositions</a>
             <a href="#emendation">Emendations</a>
+            <a href="#word-division">Word division</a>
             <a href="#main-witness">Main witness of a reading</a>
             <a href="#edit">Editing, deleting, reordering</a>
             <a href="#notes">Notes</a>
@@ -128,6 +129,7 @@
         <p>Each entry has the classical form <em>lemma</em> <code>]</code> <em>readings with their sigla</em>, the readings separated by commas:</p>
         <p><span class="app">Katzen] Hatzen B, <i>om.</i> D, Kätzen rel.</span></p>
         <ul>
+            <li>The lemma is the base text in normalized spelling, without punctuation (unless the entry is on a punctuation mark alone).</li>
             <li><span class="app"><i>om.</i></span>: the witness omits the lemma.</li>
             <li><span class="app">rel.</span> (<i>reliqui</i>): a reading shared by all remaining witnesses that have text here. It is always listed last.</li>
             <li>A whole-verse entry shows only the verse number(s): <span class="app">5–6 <i>om.</i> H3</span>.</li>
@@ -187,6 +189,12 @@
             <li><strong>Supports uncorrected base text</strong>: the witness agrees with the base text's uncorrected reading.</li>
         </ul>
         <p>Emendations that have no entry yet appear in the apparatus as <strong>not saved</strong>. Select one and click <strong>Create Entry</strong>; the lemma is already selected.</p>
+        <p><strong>Surplus</strong> (text you delete from the base text): inside a word the lemma is the corrected word, <span class="app">genesen] geneiſen Bn</span>. A deleted whole word is shown with the word before it, because a lemma is always text of the edition: <span class="app">des] des des Bn</span>. A surplus entry needs no readings of other witnesses: you can click <strong>Finish</strong> right away.</p>
+
+        <h2 id="word-division">Word division</h2>
+        <p>Where the base text regularizes word division (a <code>&lt;choice&gt;</code> whose <code>&lt;orig&gt;</code> or <code>&lt;reg&gt;</code> is just a <code>&lt;c&gt;</code> space), the entry works like an emendation: the lemma shows the edited division, followed by the base text's own.</p>
+        <p><span class="app">vertribe] ver tribe Bn</span> &nbsp; <span class="app">dar umb] darumb Bn</span></p>
+        <p>These places appear as <strong>not saved</strong> until they have an entry. Select one and click <strong>Create Entry</strong>. You can add readings of other witnesses, or click <strong>Finish</strong> right away to save the entry as it is.</p>
 
         <h2 id="main-witness">Main witness of a reading</h2>
         <p>When several witnesses share a reading, the text shown is taken from its <strong>main witness</strong>, whose siglum comes first. To change it, click another siglum of that reading in the apparatus, or use the <strong>Main</strong> selector while creating or editing the entry.</p>

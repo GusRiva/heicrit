@@ -46,9 +46,12 @@ class HeiCritApp {
         this.selectedReadingAna = {};
         this.selectedMainWitness = {};
         // Whether the current lemma selection contains a base-text emendation
-        // (see refreshLemmaEmendation). Only then are the emendation markers
-        // offered in the variant-type select.
+        // or a regularized word division (see refreshLemmaEmendation). Only
+        // then are the emendation markers offered in the variant-type select.
         this.lemmaIsEmendation = false;
+        // A word division or a surplus may be saved without readings
+        // ("vertribe] ver tribe Bn", "des] des des Bn").
+        this.lemmaAllowsNoReadings = false;
         this.lemmaEmendationRequest = 0;
 
         // Project tracking for save functionality
@@ -846,14 +849,31 @@ class HeiCritApp {
         }
     }
 
-    confirmLeaveEditMode(tabId, action = 'move to a new location') {
-        // Moving to another location (or entry) while editing an entry would
-        // leave the edit layout on the old entry's selection. Ask first; on
-        // yes, discard the edit (like Cancel) so the move can go ahead.
-        if (!this.editMode) return true;
-        if (!confirm(`You are currently editing an entry. If you ${action} you will lose unsaved changes. Do you want to proceed?`)) {
-            return false;
-        }
+    creationHasSelection() {
+        return Object.values(this.selectedTokens || {}).some(tokens => tokens && tokens.length > 0)
+            || Object.values(this.selectedVerses || {}).some(verses => verses && verses.length > 0);
+    }
+
+    hasEntryInProgress() {
+        // An entry being edited or created - even with nothing selected yet.
+        return this.editMode || this.creationMode;
+    }
+
+    confirmDiscardEntry(action) {
+        // Ask before leaving an entry in progress. true: go ahead (the caller
+        // discards it), false: stay and keep working on it.
+        if (!this.hasEntryInProgress()) return true;
+        const what = this.editMode ? 'editing an entry' : 'creating a new entry';
+        return confirm(`You are ${what}. Do you want to stop and ${action}? Unsaved changes will be lost.\n\n`
+            + `OK: discard the changes and ${action}.\nCancel: keep working on the entry.`);
+    }
+
+    confirmLeaveEditMode(tabId, action = 'go to the other location') {
+        // Moving to another location while an entry is being edited or
+        // created would leave its selection behind. Ask first; on yes,
+        // discard it (like Cancel) so the move can go ahead.
+        if (!this.hasEntryInProgress()) return true;
+        if (!this.confirmDiscardEntry(action)) return false;
         this.cancelEntryMode(tabId);
         return true;
     }
@@ -946,9 +966,9 @@ class HeiCritApp {
         const tab = this.tabs.get(tabId);
         if (!tab) return;
 
-        if (this.editMode && subentryIndex !== tab.activeSubentryIndex) {
-            if (!this.confirmLeaveEditMode(tabId, 'select another entry')) return;
-            // Leaving edit mode re-renders the location (list, details and
+        if (this.hasEntryInProgress() && subentryIndex !== tab.activeSubentryIndex) {
+            if (!this.confirmDiscardEntry('select the other entry')) return;
+            // Leaving the mode re-renders the location (list, details and
             // highlighting) for tab.activeSubentryIndex - so set it first.
             tab.activeSubentryIndex = subentryIndex;
             this.cancelEntryMode(tabId);
@@ -971,11 +991,16 @@ class HeiCritApp {
             );
             if (activeSubentry) {
                 activeSubentry.classList.add('active');
-                
+
                 // Highlight corresponding tokens
                 this.highlightTokensForEntry(tabId, corresp, subentryIndex);
             }
         }
+
+        // The buttons follow the selected entry: "Create Entry" for a
+        // not-saved one, "Edit Entry" for a saved one, none for a placeholder.
+        this.updateDeleteButtonVisibility(tabId);
+        this.updateEditButtonVisibility(tabId);
     }
 
     highlightTokensForEntry(tabId, corresp, subentryIndex) {
@@ -2654,7 +2679,7 @@ class HeiCritApp {
             
             // Add drag handle for sortable entries (only for non-placeholder entries)
             if (isGenerated) {
-                html += '<span class="generated-entry-badge" title="Emendation in the base text without an apparatus entry. Select it and click &quot;Create Entry&quot; to record it.">not saved</span>';
+                html += '<span class="generated-entry-badge" title="Emendation or word division in the base text without an apparatus entry. Select it and click &quot;Create Entry&quot; to record it.">not saved</span>';
             } else if (!entry.is_placeholder) {
                 html += '<span class="drag-handle" title="Drag to reorder">⋮⋮</span>';
             }
@@ -2667,7 +2692,7 @@ class HeiCritApp {
                 if (entry.lemma && entry.lemma.text) {
                     const lemmaHtml = entry.lemma.html ?? this.escapeHtml(entry.lemma.text);
                     html += ` ${lemmaHtml}`;
-                    html += ' ]';
+                    html += ']';
                 }
 
                 // Readings with witnesses
@@ -2737,10 +2762,22 @@ class HeiCritApp {
         return ids;
     }
 
+    allowsNoReadings(entry) {
+        // Word divisions and text the editor deletes (surplus) can be
+        // recorded without any other witness.
+        return !!(entry && (entry.is_word_division || entry.is_surplus));
+    }
+
+    hasBaseReading(entry) {
+        // Emendations and regularized word divisions in the base text: the
+        // base text's own reading follows the lemma ("vertribe] ver tribe Bn").
+        return !!(entry && (entry.is_emendation || entry.is_word_division));
+    }
+
     buildApparatusReadingParts(entry) {
         // One "reading sigla" string per displayed reading.
         //
-        // Emendations (entry.is_emendation): the lemma shows the emended
+        // Emendations and word divisions (hasBaseReading): the lemma shows the edited
         // text. Right after the bracket come the sigla of the readings
         // marked hc:CorrectionVariant (the source of the emendation) - merged
         // into one group, without their text and never abbreviated "rel.".
@@ -2753,7 +2790,8 @@ class HeiCritApp {
         // A reading covering ALL remaining witnesses (at least two) is
         // abbreviated "rel." and moved last ("Tatzen] om. D, Katzen rel.").
         const witnessIdsOf = r => this.witnessIdsFromWit(r.attributes?.wit || r.wit);
-        const isCorrection = r => entry.is_emendation && this.anaTokens(r).includes('hc:CorrectionVariant');
+        const hasBase = this.hasBaseReading(entry);
+        const isCorrection = r => hasBase && this.anaTokens(r).includes('hc:CorrectionVariant');
 
         const correctionIds = [];
         (entry.readings || []).forEach(reading => {
@@ -2764,7 +2802,7 @@ class HeiCritApp {
         });
 
         const readings = [];
-        if (entry.is_emendation && entry.base_reading) {
+        if (hasBase && entry.base_reading) {
             readings.push({ reading: entry.base_reading, isBase: true });
         }
         (entry.readings || []).forEach((reading, readingIndex) => {
@@ -4407,6 +4445,7 @@ class HeiCritApp {
             this.selectedReadingAna = {};
             this.selectedMainWitness = {};
             this.lemmaIsEmendation = false;
+            this.lemmaAllowsNoReadings = false;
             this.lemmaEmendationRequest++;
             this.updateAnaSelectForGroup(tabId, 'lemma');
 
@@ -4465,9 +4504,7 @@ class HeiCritApp {
         // Persist the new entry before tearing down creation mode. On
         // validation/server failure, stay in creation mode (don't run the
         // cleanup below) so the user can fix the selection and retry.
-        const hasSelection = Object.values(this.selectedTokens).some(tokens => tokens && tokens.length > 0)
-            || Object.values(this.selectedVerses).some(verses => verses && verses.length > 0);
-        if (hasSelection) {
+        if (this.creationHasSelection()) {
             this.saveNewEntryToServer(tabId).then(success => {
                 if (success) {
                     this._finishExitCreationMode(tabId);
@@ -5253,7 +5290,8 @@ class HeiCritApp {
         this.selectedMainWitness = {};
         // Known from the entry itself - set it right away so the select shows
         // the loaded markers without waiting for refreshLemmaEmendation.
-        this.lemmaIsEmendation = !!entry.is_emendation && !entry.is_verse_entry;
+        this.lemmaIsEmendation = this.hasBaseReading(entry) && !entry.is_verse_entry;
+        this.lemmaAllowsNoReadings = this.allowsNoReadings(entry) && !entry.is_verse_entry;
         this.lemmaEmendationRequest++;
 
         if (entry.is_verse_entry) {
@@ -5762,13 +5800,16 @@ class HeiCritApp {
         if (corresp) {
             this.selectedTokens.lemma = this.parseTokensFromCorresp(tabId, corresp);
             this.applyTokenSelections(tabId);
-            this.lemmaIsEmendation = !!entry.is_emendation;
+            this.lemmaIsEmendation = this.hasBaseReading(entry);
+            this.lemmaAllowsNoReadings = this.allowsNoReadings(entry);
         }
 
         const select = document.getElementById(`reading-group-select-${tabId}`);
         if (select) select.value = 'reading-1';
         this.handleReadingGroupChange(tabId, 'reading-1');
-        this.updateStatus('Lemma preselected from the emendation - now select the readings of the other witnesses.');
+        this.updateStatus(this.allowsNoReadings(entry)
+            ? 'Lemma preselected - select readings of other witnesses, or click "Finish" to save it as it is.'
+            : 'Lemma preselected from the emendation - now select the readings of the other witnesses.');
     }
 
     handleReadingGroupChange(tabId, value) {
@@ -5946,6 +5987,11 @@ class HeiCritApp {
             group => group !== 'lemma' && this.selectedTokens[group] && this.selectedTokens[group].length > 0
         );
         if (readingGroupNames.length === 0) {
+            if (this.lemmaAllowsNoReadings) {
+                // A word division or surplus needs no other witness: the
+                // base text's own reading is enough.
+                return { target, readings: [] };
+            }
             return { error: 'Select at least one reading (tokens from a witness other than the base text).' };
         }
 
@@ -6326,6 +6372,8 @@ class HeiCritApp {
         const request = ++this.lemmaEmendationRequest;
         const lemmaTokens = this.selectedTokens.lemma || [];
         let isEmendation = false;
+        let isWordDivision = false;
+        let allowsNoReadings = false;
         if (lemmaTokens.length > 0 && lemmaTokens.every(t => t.witnessInfo && t.witnessInfo.prefix === this.leithsPrefix)) {
             const parts = this.buildCorrespPartsForTokens(this.leithsPrefix, lemmaTokens);
             if (parts.length === 1) {
@@ -6334,7 +6382,10 @@ class HeiCritApp {
                         method: 'POST',
                         body: JSON.stringify({ target: parts[0] })
                     });
-                    isEmendation = !!response.is_emendation;
+                    // A word division takes the same markers.
+                    allowsNoReadings = this.allowsNoReadings(response);
+                    isWordDivision = !!response.is_word_division;
+                    isEmendation = !!response.is_emendation || isWordDivision;
                 } catch (error) {
                     console.error('Emendation check failed:', error);
                 }
@@ -6343,6 +6394,7 @@ class HeiCritApp {
         if (request !== this.lemmaEmendationRequest) return; // a newer check is under way
 
         this.lemmaIsEmendation = isEmendation;
+        this.lemmaAllowsNoReadings = allowsNoReadings;
         if (!isEmendation) {
             Object.keys(this.selectedReadingAna).forEach(group => {
                 if (EMENDATION_MARKERS.includes(this.selectedReadingAna[group])) {

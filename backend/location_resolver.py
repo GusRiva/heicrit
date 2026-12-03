@@ -87,6 +87,103 @@ def _is_reconstruction_supplied(el) -> bool:
     return parent is not None and local_name(parent) == 'choice' and 'orig' in _child_tags(parent)
 
 
+def _is_space_only(el) -> bool:
+    """el holds one or more <c> and nothing else (whitespace aside)."""
+    kids = [c for c in el if isinstance(c.tag, str)]
+    return (bool(kids) and all(local_name(c) == 'c' for c in kids)
+            and not (el.text or '').strip() and not any((c.tail or '').strip() for c in kids))
+
+
+def _is_divider_or_empty(el) -> bool:
+    """el is empty, or holds only a word-divider <metamark>."""
+    kids = [c for c in el if isinstance(c.tag, str)]
+    if (el.text or '').strip() or any((c.tail or '').strip() for c in kids):
+        return False
+    return all(local_name(c) == 'metamark' and 'WordDivider' in (c.get('ana') or '') for c in kids)
+
+
+def word_division_side(el) -> str | None:
+    """
+    For a <choice> regularizing word division - one side just a <c> space,
+    the other empty (or a word-divider <metamark>) - 'removed' when the
+    space is in the <orig> (the source separates, the edition joins: ver
+    tribe -> vertribe), 'added' when it is in the <reg> (darumb -> dar umb).
+    None for any other element, e.g. spacing that comes with punctuation.
+    """
+    if not isinstance(el.tag, str) or local_name(el) != 'choice':
+        return None
+    kids = [c for c in el if isinstance(c.tag, str)]
+    origs = [c for c in kids if local_name(c) == 'orig']
+    regs = [c for c in kids if local_name(c) == 'reg']
+    if len(kids) != 2 or len(origs) != 1 or len(regs) != 1:
+        return None
+    if _is_space_only(origs[0]) and _is_divider_or_empty(regs[0]):
+        return 'removed'
+    if _is_space_only(regs[0]) and _is_divider_or_empty(origs[0]):
+        return 'added'
+    return None
+
+
+def is_word_division_choice(el) -> bool:
+    """
+    A word-division <choice> that matters for the edition - not one inside
+    text the editor deletes (<surplus>, or the <sic> of a correction).
+    """
+    if word_division_side(el) is None:
+        return False
+    return not any(local_name(a) == 'surplus' or (local_name(a) == 'sic' and _in_correction_choice(a))
+                   for a in el.iterancestors())
+
+
+def _glued_by_word_division(prev, token, mode: str) -> bool:
+    """
+    True if a word-division <choice> between the sibling tokens prev and
+    token leaves them without a space in mode: the diplomatic modes follow
+    the <orig>, the normalized ones the <reg>. Only decides when such a
+    choice is there; tokens are otherwise always joined with a space.
+    """
+    if prev is None or prev.getparent() is None or token.getparent() is not prev.getparent():
+        return False
+    for sibling in prev.itersiblings():
+        if sibling is token:
+            break
+        if not isinstance(sibling.tag, str):
+            continue
+        if local_name(sibling) == 'c':
+            return False
+        side = word_division_side(sibling)
+        if side:
+            return side == ('removed' if is_normalized_mode(mode) else 'added')
+    return False
+
+
+def _tokens_around(el, tags=('w', 'pc')) -> tuple:
+    """
+    The nearest token (<w>/<pc>, or just tags) before and after el in
+    document order, within its line (or heading, label, ...), skipping
+    tokens inside el itself.
+    """
+    scope = next((a for a in el.iterancestors() if local_name(a) in BLOCK_LOCUS_TAGS), None)
+    if scope is None:
+        scope = el.getparent()
+    if scope is None:
+        return None, None
+    inside = set(el.iter())
+    before = after = None
+    passed = False
+    for node in scope.iter():
+        if node is el:
+            passed = True
+        if node in inside or not isinstance(node.tag, str) or local_name(node) not in tags:
+            continue
+        if not passed:
+            before = node
+        else:
+            after = node
+            break
+    return before, after
+
+
 def is_emendation_element(el) -> bool:
     """True if el itself marks an editorial emendation of the base text."""
     if not isinstance(el.tag, str):
@@ -308,6 +405,11 @@ def _collect_child_tokens(child, mode: str = DIPLOMATIC, italic: bool = False) -
     return _collect_tokens(child, mode, italic)
 
 
+# Punctuation that opens (attaches to the following word); every other
+# <pc> closes (attaches to the preceding word).
+OPENING_PUNCTUATION = frozenset('„‚«‹([¿¡')
+
+
 def _render_tokens(tokens: list[tuple[et.Element, bool]], mode: str = DIPLOMATIC) -> tuple[str, str]:
     """
     Join rendered tokens with single spaces; a run of consecutive italic
@@ -317,26 +419,58 @@ def _render_tokens(tokens: list[tuple[et.Element, bool]], mode: str = DIPLOMATIC
     'del'/'add' for whole tokens inside a scribal deletion/addition - struck
     through/underlined like in-word ones; deleted tokens stay out of the
     plain text.
+
+    Punctuation (<pc>) follows printing conventions: no space before it
+    ("sêle, lîp"), or, for an opening mark ("„"), none after it. In the
+    normalized modes (the lemma) punctuation is left out altogether - unless
+    it is all there is, as in an entry on a single comma.
+
+    A word-division <choice> between two tokens joins them where its side
+    for mode has no space (diplomatic "darumb", normalized "dar umb"); see
+    _glued_by_word_division.
     """
-    texts: list[str] = []
-    html_runs: list[tuple[object, list[str]]] = []
+    rendered = []
     for token, style in tokens:
         text, html = _render_token(token, mode)
-        if text and style != 'del':
-            texts.append(text)
-        if html:
-            if html_runs and html_runs[-1][0] == style:
-                html_runs[-1][1].append(html)
-            else:
-                html_runs.append((style, [html]))
+        if text or html:
+            rendered.append((local_name(token) == 'pc', text, html, style, token))
+    if is_normalized_mode(mode) and any(not item[0] for item in rendered):
+        rendered = [item for item in rendered if not item[0]]
+
     wrappers = {True: ('<em>', '</em>'),
                 'del': ('<span class="syn-del">', '</span>'),
                 'add': ('<span class="syn-add">', '</span>')}
-    htmls = []
-    for style, run in html_runs:
-        opening, closing = wrappers.get(style, ('', ''))
-        htmls.append(f"{opening}{' '.join(run)}{closing}")
-    return ' '.join(texts), ' '.join(htmls)
+    text_out = ''
+    html_out = ''
+    open_style = None  # style of the wrapper currently open in html_out
+    glue_next = True   # no space before the next token (start, or after an opening mark)
+    text_glue_next = True
+    prev_token = None
+    for is_pc, text, html, style, token in rendered:
+        opening = is_pc and text.strip() in OPENING_PUNCTUATION and text.strip() != ''
+        glue_before = (is_pc and not opening) or _glued_by_word_division(prev_token, token, mode)
+        prev_token = token
+        if text and style != 'del':
+            if text_out and not (glue_before or text_glue_next):
+                text_out += ' '
+            text_out += text
+            text_glue_next = opening
+        if html:
+            space = '' if (not html_out or glue_before or glue_next) else ' '
+            if style != open_style:
+                if open_style in wrappers:
+                    html_out += wrappers[open_style][1]
+                html_out += space
+                if style in wrappers:
+                    html_out += wrappers[style][0]
+                open_style = style
+            else:
+                html_out += space
+            html_out += html
+            glue_next = opening
+    if open_style in wrappers:
+        html_out += wrappers[open_style][1]
+    return text_out, html_out
 
 
 def _render_container(container, mode: str = DIPLOMATIC) -> tuple[str, str]:
@@ -959,7 +1093,11 @@ class WitnessFragmentResolver:
                 unit = el
                 tokens = [t for t in el.iter() if isinstance(t.tag, str)
                           and local_name(t) in ('w', 'pc') and t.get(XML_ID)]
-                if el.get(XML_ID):
+                surplus_target = (self._surplus_in_context(prefix, el, tokens)
+                                  if local_name(el) == 'surplus' else None)
+                if surplus_target:
+                    target = surplus_target
+                elif el.get(XML_ID):
                     target = f'{prefix}:{el.get(XML_ID)}'
                 elif len(tokens) == 1:
                     target = f'{prefix}:{tokens[0].get(XML_ID)}'
@@ -972,7 +1110,121 @@ class WitnessFragmentResolver:
             seen.add(unit)
             if target:
                 units.append((target, unit))
+
+        # A word whose own emendation lies inside a surplus suggestion's
+        # range (the word before a deleted one) is recorded by that entry:
+        # "*K*atzen] Tatzen sehr A", not also "*K*atzen] Tatzen A".
+        ranges = [self.covered_elements(t) for t, u in units if local_name(u) == 'surplus' and 'range(' in t]
+        return [(t, u) for t, u in units
+                if local_name(u) not in ('w', 'pc') or not any(u in covered for covered in ranges)]
+
+    def word_division_choices(self, target: str) -> list[et.Element]:
+        """
+        The word-division <choice>s (see word_division_side) inside the span
+        target addresses: within its tokens, or between the first and the
+        last one.
+        """
+        spec = parse_location_token(target or '')
+        if not spec or spec['kind'] not in ('single', 'range'):
+            return []
+        try:
+            if spec['kind'] == 'single':
+                el = self.resolve_element(spec['prefix'], spec['id'])
+                scope = [el] if el is not None else []
+            else:
+                start_el = self.resolve_element(spec['prefix'], spec['start'])
+                end_el = self.resolve_element(spec['prefix'], spec['end'])
+                if start_el is None or end_el is None:
+                    return []
+                start_ancestors = [start_el, *start_el.iterancestors()]
+                common = next((a for a in [end_el, *end_el.iterancestors()] if a in start_ancestors), None)
+                if common is None:
+                    return []
+                order = list(common.iter())
+                end_inside = set(end_el.iter())
+                lo = order.index(start_el)
+                hi = max(order.index(e) for e in end_inside)
+                scope = order[lo:hi + 1]
+            found = []
+            for el in scope:
+                for d in el.iter():
+                    if is_word_division_choice(d) and d not in found:
+                        found.append(d)
+            return found
+        except Exception as e:
+            print(f"WARNING: Could not check word division for {target}: {str(e)}")
+            return []
+
+    def has_word_division(self, target: str) -> bool:
+        """
+        True if the span target addresses contains a word-division <choice>
+        - its lemma shows the edited word division, and the base text's own
+        division is added as the first reading.
+        """
+        return bool(self.word_division_choices(target))
+
+    def word_division_units(self, prefix: str) -> list[tuple[str, et.Element]]:
+        """
+        Every word-division <choice> in the witness behind prefix (normally
+        the base text), in document order, as (target, choice) pairs - the
+        target an <app> recording it would use: the token holding it
+        ("a:w_1_4"), or the range of the tokens on either side
+        ("a:range(w_1_4, w_1_5)").
+        """
+        fragment = self._get_fragment(prefix)
+        if not fragment:
+            return []
+        units: list[tuple[str, et.Element]] = []
+        for choice in fragment['root'].iter():
+            if not is_word_division_choice(choice):
+                continue
+            token = next((a for a in choice.iterancestors() if local_name(a) in ('w', 'pc')), None)
+            if token is not None:
+                ids = [token.get(XML_ID)]
+            else:
+                ids = [n.get(XML_ID) if n is not None else None
+                       for n in _tokens_around(choice)]
+            if not all(ids):
+                continue
+            target = f'{prefix}:{ids[0]}' if len(ids) == 1 else f'{prefix}:range({ids[0]}, {ids[1]})'
+            units.append((target, choice))
         return units
+
+    @staticmethod
+    def _surplus_in_context(prefix: str, surplus, tokens: list) -> str | None:
+        """
+        The target suggested for whole tokens the editor deletes: together
+        with the word before them in the verse ("des] des des Bn"), or, at
+        the start of a verse, the word after them - an apparatus lemma is
+        text of the edition, never an empty "om.".
+        """
+        if not tokens:
+            return None
+        before, after = _tokens_around(surplus, ('w',))
+        if before is not None and before.get(XML_ID):
+            return f'{prefix}:range({before.get(XML_ID)}, {tokens[-1].get(XML_ID)})'
+        if after is not None and after.get(XML_ID):
+            return f'{prefix}:range({tokens[0].get(XML_ID)}, {after.get(XML_ID)})'
+        return None
+
+    def has_surplus(self, target: str) -> bool:
+        """
+        True if the span target addresses contains text the editor deletes
+        (<surplus>, inside a token or around whole tokens) - or lies in it.
+        """
+        spec = parse_location_token(target or '')
+        if not spec:
+            return False
+        try:
+            for el in self._span_elements(spec):
+                if any(isinstance(d.tag, str) and local_name(d) == 'surplus' for d in el.iter()):
+                    return True
+                if any(local_name(a) == 'surplus' for a in el.iterancestors()):
+                    return True
+            return False
+        except Exception as e:
+            print(f"WARNING: Could not check surplus for {target}: {str(e)}")
+            return False
 
     def covered_elements(self, target: str) -> set:
         """

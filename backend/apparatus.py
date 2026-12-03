@@ -152,6 +152,17 @@ BASE_TEXT_SUPPORTING_ANA = 'hc:BaseTextSupportingVariant'
 # base text. Never changes how the reading itself is classified or shown.
 CORRECTION_ANA = 'hc:CorrectionVariant'
 
+# Marks an <app> that records a regularized word division in the base text
+# (a <choice> whose <orig> or <reg> is just a <c> space). Written by HeiCrit
+# on every save of the entry (see Apparatus.sync_word_division_marker); the
+# display itself derives word division from the base text.
+WORD_DIVISION_ANA = 'hc:WordDivisionRegularization'
+
+# Marks an <app> that records text the editor deletes from the base text
+# (<surplus>, inside a token or around whole tokens). Written by HeiCrit like
+# WORD_DIVISION_ANA.
+SURPLUS_ANA = 'hc:SurplusEmendation'
+
 
 def is_valid_reading_ana(ana: str | None) -> bool:
     """
@@ -427,6 +438,7 @@ class Apparatus:
                 return []
 
             covered: set = set()
+            covered_divisions: set = set()
             for app in app_elements:
                 targets = [app.get('target')] if app.get('target') else []
                 for ptr in app.findall('tei:lem/tei:ptr', namespaces=ns):
@@ -434,6 +446,9 @@ class Apparatus:
                 for target in targets:
                     if target and target.startswith(f'{base_prefix}:'):
                         covered |= resolver.covered_elements(target)
+                        # A whole-verse entry never shows a word division.
+                        if not resolver.is_verse_token(target):
+                            covered_divisions.update(resolver.word_division_choices(target))
 
             generated = []
             for target, unit in resolver.emendation_units(base_prefix):
@@ -454,16 +469,47 @@ class Apparatus:
                     'lemma_is_explicit': False,
                     'readings': [],
                     'is_emendation': True,
+                    'is_word_division': resolver.has_word_division(target),
+                    'is_surplus': resolver.has_surplus(target),
                     'base_reading': self._resolve_base_reading(target, [], [], resolver),
                     'note': None,
                 })
+
+            # Regularized word division, by the same rules (one entry per
+            # target, also when the token holds an emendation as well).
+            by_target = {entry['target']: entry for entry in generated}
+            for target, choice in resolver.word_division_units(base_prefix):
+                if choice in covered_divisions:
+                    continue
+                if target in by_target:
+                    by_target[target]['is_word_division'] = True
+                    continue
+                is_emendation = resolver.has_emendation(target)
+                loc, corresp = self._loc_and_corresp_for_token(target, resolver)
+                entry = {
+                    'id': None,
+                    'is_generated': True,
+                    'loc': loc,
+                    'corresp': corresp,
+                    'target': target,
+                    'lemma': self._resolve_target_lemma(target, resolver, emended=is_emendation),
+                    'lemma_is_explicit': False,
+                    'readings': [],
+                    'is_emendation': is_emendation,
+                    'is_word_division': True,
+                    'is_surplus': is_emendation and resolver.has_surplus(target),
+                    'base_reading': self._resolve_base_reading(target, [], [], resolver),
+                    'note': None,
+                }
+                by_target[target] = entry
+                generated.append(entry)
             return generated
         except Exception as e:
             print(f"WARNING: Could not generate entries for unrecorded emendations: {str(e)}")
             return []
 
     def get_generated_entries(self) -> list[dict[str, Any]]:
-        """Provisional entries for unrecorded emendations (see above)."""
+        """Provisional entries for unrecorded emendations and word divisions (see above)."""
         return list(getattr(self, '_generated_entries', []))
 
     def get_display_entries(self, synoptic_loci: dict | None = None) -> list[dict[str, Any]]:
@@ -551,18 +597,57 @@ class Apparatus:
         """
         lifted = self.lift_emendation_target(target)
         resolver = self.get_resolver()
+        is_word_division = bool(lifted) and resolver.has_word_division(lifted)
         if not lifted or not resolver.has_emendation(lifted):
-            return {'target': lifted, 'is_emendation': False}
+            result = {'target': lifted, 'is_emendation': False, 'is_word_division': is_word_division,
+                      'is_surplus': False}
+            if is_word_division:
+                result['base_text'], result['base_html'] = resolver.resolve_text_html([lifted])
+            return result
         emended_text, emended_html = resolver.resolve_text_html([lifted], mode=EMENDED)
         base_text, base_html = resolver.resolve_text_html([lifted])
         return {
             'target': lifted,
             'is_emendation': True,
+            'is_word_division': is_word_division,
+            'is_surplus': resolver.has_surplus(lifted),
             'emended_text': emended_text,
             'emended_html': emended_html,
             'base_text': base_text,
             'base_html': base_html,
         }
+
+    def has_word_division(self, target: str | None) -> bool:
+        return bool(target) and self.get_resolver().has_word_division(target)
+
+    def has_surplus(self, target: str | None) -> bool:
+        return bool(target) and self.get_resolver().has_surplus(target)
+
+    def allows_no_readings(self, target: str | None) -> bool:
+        """
+        An entry on a word division or on text the editor deletes needs no
+        other witness: the base text's own reading is enough
+        ("vertribe] ver tribe Bn", "des] des des Bn").
+        """
+        return self.has_word_division(target) or self.has_surplus(target)
+
+    def sync_app_markers(self, app) -> None:
+        """
+        Set WORD_DIVISION_ANA and SURPLUS_ANA in app/@ana from what its
+        @target contains in the base text - added when present, removed
+        otherwise (other @ana tokens are kept; an empty @ana is dropped).
+        """
+        target = app.get('target')
+        no_lem = app.find('tei:lem', namespaces=ns) is None
+        tokens = [t for t in ana_tokens(app) if t not in (WORD_DIVISION_ANA, SURPLUS_ANA)]
+        if no_lem and self.has_word_division(target):
+            tokens.append(WORD_DIVISION_ANA)
+        if no_lem and self.has_surplus(target):
+            tokens.append(SURPLUS_ANA)
+        if tokens:
+            app.set('ana', ' '.join(tokens))
+        elif 'ana' in app.attrib:
+            del app.attrib['ana']
 
     def _extract_new_format_entry(self, index: int, app, resolver: WitnessFragmentResolver) -> dict[str, Any]:
         """
@@ -594,7 +679,11 @@ class Apparatus:
         is_verse_entry = lem_element is None and resolver.is_verse_token(target)
         is_emendation = (lem_element is None and bool(target) and not is_verse_entry
                          and resolver.has_emendation(target))
+        is_word_division = (lem_element is None and bool(target) and not is_verse_entry
+                            and resolver.has_word_division(target))
         entry['is_emendation'] = is_emendation
+        entry['is_word_division'] = is_word_division
+        entry['is_surplus'] = is_emendation and resolver.has_surplus(target)
         entry['is_verse_entry'] = is_verse_entry
 
         if lem_element is not None:
@@ -609,7 +698,7 @@ class Apparatus:
         for rdg in rdg_elements:
             entry['readings'].append(self._extract_lem_or_rdg(rdg, resolver))
 
-        if is_emendation:
+        if is_emendation or is_word_division:
             entry['base_reading'] = self._resolve_base_reading(target, rdg_elements, entry['readings'], resolver)
 
         entry['loc'], entry['corresp'] = self._derive_loc_and_corresp(app, resolver)
@@ -933,6 +1022,8 @@ class Apparatus:
                 },
             }],
             'is_emendation': False,
+            'is_word_division': False,
+            'is_surplus': False,
             'note': None,
         }
 

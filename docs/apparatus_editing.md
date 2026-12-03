@@ -30,7 +30,7 @@ Click any entry in the Critical Apparatus panel to make it active and load its L
 
 ## Reading the apparatus
 
-- `Katzen] Hatzen B, om. D, Kätzen rel.` — the lemma (the base text's reading, normalized), then each reading with its witnesses' sigla.
+- `Katzen] Hatzen B, om. D, Kätzen rel.` — the lemma (the base text's reading, normalized and without punctuation), then each reading with its witnesses' sigla.
 - ***om.*** — the witness omits the lemma; also shown for a lacuna.
 - **rel.** (*reliqui*) — a reading shared by all remaining witnesses that have text at this location (at least two). It is always listed last.
 - **Whole-verse entries** show only the verse number(s): `5–6 om. H3`.
@@ -105,6 +105,14 @@ The two emendation types are set by hand in the variant-type selector, which off
 - **Supports uncorrected base text** — the witness agrees with the base text's uncorrected reading; it is merged into that reading and not shown on its own.
 
 Emendations without an entry appear as **not saved** entries; **Create Entry** starts creation mode with the emended span already selected as the lemma.
+
+**Surplus** (text the editor deletes): inside a word the lemma is the edited word, `genesen] geneiſen Bn`. A deleted whole word is cited with the word before it, since a lemma is always text of the edition: `des] des des Bn` (at the start of a verse, with the word after it). A surplus entry can be saved without readings of other witnesses (**Finish** right away); the `<app>` is marked `ana="hc:SurplusEmendation"`, set by HeiCrit.
+
+## Word division
+
+When the base text regularizes word division (`<choice><orig><c> </c></orig><reg/></choice>` for a space the edition removes, `<choice><orig/><reg><c> </c></reg></choice>` for one it adds), the entry works like an emendation: the lemma shows the edited division, followed by the base text's own: `vertribe] ver tribe Bn`, `dar umb] darumb Bn`. Spacing that comes with punctuation (a `<choice>` that also holds a `<pc>`) is not word division.
+
+Every such place without an entry appears as **not saved**. **Create Entry** preselects the lemma; add readings of other witnesses (the emendation types are offered too), or click **Finish** right away to save it with no further reading. The saved `<app>` is marked `ana="hc:WordDivisionRegularization"`; HeiCrit sets and removes this marker itself whenever the entry is saved.
 
 ---
 

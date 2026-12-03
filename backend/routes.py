@@ -1114,13 +1114,23 @@ def _validate_new_format_readings(readings):
     return None
 
 
+def _allows_bare_entry(target, readings) -> bool:
+    """
+    An entry with no readings at all is allowed only for a regularized word
+    division or text the editor deletes in the base text: "vertribe] ver
+    tribe Bn" and "des] des des Bn" need no other witness.
+    """
+    return (readings == [] and apparatus is not None
+            and apparatus.allows_no_readings(apparatus.lift_emendation_target(target)))
+
+
 @api.route('/apparatus/emendation-check', methods=['POST'])
 def check_emendation():
     """
     Tell the entry-creation UI whether a lemma selection is an emended span.
     Request: { target: "a:w_1_4" }
     Response: { target (lifted to an emendation container if it covers one),
-                is_emendation, [emended_text, emended_html, base_text, base_html] }
+                is_emendation, is_word_division, is_surplus, [emended_text, emended_html, base_text, base_html] }
     """
     try:
         data = request.get_json() or {}
@@ -1157,7 +1167,7 @@ def create_apparatus_entry_new_format():
 
         if not apparatus_file:
             return jsonify({'error': 'No apparatus file specified'}), 400
-        readings_error = _validate_new_format_readings(readings)
+        readings_error = None if _allows_bare_entry(target, readings) else _validate_new_format_readings(readings)
         if readings_error:
             return jsonify({'error': readings_error}), 400
 
@@ -1169,7 +1179,7 @@ def create_apparatus_entry_new_format():
             if verse_error:
                 return jsonify({'error': verse_error}), 400
 
-        is_transposition = readings[0].get('ana') == 'hc:TranspositionVariant'
+        is_transposition = bool(readings) and readings[0].get('ana') == 'hc:TranspositionVariant'
         if not is_transposition and not target:
             return jsonify({'error': 'target is required'}), 400
 
@@ -1185,6 +1195,8 @@ def create_apparatus_entry_new_format():
         if not is_transposition and not is_verse_entry and apparatus is not None:
             target = apparatus.lift_emendation_target(target)
         new_app = build_new_format_app_element(target, readings)
+        if apparatus is not None:
+            apparatus.sync_app_markers(new_app)
         parent.append(new_app)
 
         updated_apparatus = write_apparatus_file_and_refresh(resolved_file, apparatus_file, root)
@@ -1270,7 +1282,7 @@ def update_apparatus_entry_new_format():
                 return jsonify({'error': verse_error}), 400
         if not target:
             return jsonify({'error': 'target is required'}), 400
-        readings_error = _validate_new_format_readings(readings)
+        readings_error = None if _allows_bare_entry(target, readings) else _validate_new_format_readings(readings)
         if readings_error:
             return jsonify({'error': readings_error}), 400
 
@@ -1305,6 +1317,8 @@ def update_apparatus_entry_new_format():
             if index in preserved_notes:
                 rdg_element.append(preserved_notes[index])
             app_element.append(rdg_element)
+        if apparatus is not None:
+            apparatus.sync_app_markers(app_element)
 
         updated_apparatus = write_apparatus_file_and_refresh(resolved_file, apparatus_file, root)
 

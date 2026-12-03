@@ -229,7 +229,9 @@ The base text may carry editorial emendations: `<choice><sic>…</sic><corr>…<
 
 When an `<app>`'s `@target` span contains an emendation, it is processed twice:
 
-1. **Lemma** — the emended text, emended parts in italics: `*K*atzen`; in-word surplus is dropped (`grau`); a whole-token surplus target (`a:surplus_1`) becomes a gap, `*vor* grau`; a token-spanning choice (`a:choice_1`) shows its corr tokens, `*keine Hunde*`.
+Outside emendations too, the lemma is the base text normalized (`<reg>`, long s as `s`), without punctuation unless the entry is on punctuation alone. In every reading a `<pc>` attaches to the preceding word, an opening mark (`„ ‚ « ‹ ( [`) to the following one (`location_resolver._render_tokens`).
+
+1. **Lemma** — the emended text, emended parts in italics: `*K*atzen`; in-word surplus is dropped (`grau`); a whole-token surplus target (`a:surplus_1`) becomes a gap, `*vor* grau`, while the suggested target for one includes the word before it (see *Surplus* below); a token-spanning choice (`a:choice_1`) shows its corr tokens, `*keine Hunde*`.
 2. **Uncorrected base reading** — the base text's own reading, attributed to the base witness plus every `hc:BaseTextSupportingVariant` reading.
 
 The display order after `]` is: first the sigla of every `hc:CorrectionVariant` reading (the source of the emendation), merged into one group, without their text and never abbreviated as *rel.*; then the uncorrected base reading; then all other readings: `*K*atzen] C, Tatzen A B, om. D`. Without a correction reading (a conjecture) the line starts with the base reading (`*K*atzen] Tatzen A`). Readings are separated by commas.
@@ -252,6 +254,42 @@ A reading covering all remaining witnesses with text at the location (at least t
 An empty `<corr/>` (deleting its `<sic>`) is dropped from the lemma, like an in-word `<surplus>`. A token-spanning `<choice>` without an `xml:id` is addressed as a range over both its sides.
 
 When creating an entry, selecting exactly the tokens of a whole-token `<surplus>` or of one side of a token-spanning `<choice>` stores the container's id as `@target`. A reading's variant type left on *auto* is Addition, Omission or Substitution, decided only by whether word tokens or gap positions are selected on either side; the readings' text is never compared. `hc:CorrectionVariant` and `hc:BaseTextSupportingVariant` are always set by hand, and the variant-type select only offers them when the lemma is an emended span (checked via `/api/apparatus/emendation-check`).
+
+### Word division in the critical text
+
+The texts encode regularized word division as an orig/reg `<choice>` whose one side is only a `<c>` space and whose other side is empty (or holds a `<metamark ana="hc:WordDivider">`):
+
+```xml
+<!-- the source separates, the edition joins: "ver tribe" -> "vertribe" -->
+<w xml:id="w_32_2_7">ver<choice><orig><c> </c></orig><reg/></choice>tribe</w>
+<!-- the source joins, the edition separates: "darumb" -> "dar umb" -->
+<w xml:id="w_100_37_2">dar</w><choice><orig/><reg><c> </c></reg></choice><w xml:id="w_100_37_3">umb</w>
+```
+
+A `<choice>` that also holds `<pc>` (spacing around punctuation) is punctuation regularization, not word division (`location_resolver.word_division_side`).
+
+Between two tokens such a choice decides the spacing: diplomatic renderings follow the `<orig>`, normalized ones the `<reg>` (`darumb` in a reading, `dar umb` in the lemma); elsewhere tokens are always joined with a space.
+
+An `<app>` whose `@target` contains one in the base text is a word-division entry (`is_word_division: True`, also together with `is_emendation`). It is shown like an emendation: the normalized lemma, then the base text's own division as `base_reading`, with the base witness and every `hc:BaseTextSupportingVariant` reading (`vertribe] ver tribe Bn`). The target is the token holding the choice, or the range of the tokens on either side of it:
+
+```xml
+<app target="bn:w_32_2_7" ana="hc:WordDivisionRegularization"/>
+<app target="bn:range(w_100_37_2, w_100_37_3)" ana="hc:WordDivisionRegularization">
+  <rdg wit="#b" ana="hc:BaseTextSupportingVariant"><ptr target="b:range(w_100_37_2, w_100_37_3)"/></rdg>
+</app>
+```
+
+`@ana="hc:WordDivisionRegularization"` is written by HeiCrit: the create and update routes add it when the target contains a word division and remove it otherwise (`Apparatus.sync_app_markers`). The display does not depend on it, so older entries covering such a place show the base division too. Such an entry may have no `<rdg>` at all (as may a surplus entry, below); any other entry needs at least one. A word division inside text the editor deletes (`<surplus>`, a correction's `<sic>`) is ignored.
+
+Every word division in the base text that no `<app>` target covers gets a generated entry (`is_generated`, `is_word_division`), like an unrecorded emendation; a whole-verse entry doesn't count as covering it.
+
+### Surplus
+
+Text the editor deletes is a `<surplus>` inside a token (`gene<surplus>i</surplus>ſen`) or around whole tokens (`<surplus><w>des</w></surplus>`, e.g. a dittography). An entry on it (`is_surplus: True`, always also `is_emendation`) shows the edited text as lemma and the base text's own reading after it: `genesen] geneiſen Bn`.
+
+A lemma is text of the edition, so a deleted whole word is cited with the word before it in the verse, as MHG editions do: `des] des des Bn`, `latîn] latin zetuſcheze bracht Bn`. At the start of a verse the following word is used instead (`sind] Nachts sind A`). The suggested (generated) target is therefore `range(previous word, last deleted word)`; if the previous word holds an emendation of its own, that is part of the same suggestion (`*K*atzen] Tatzen sehr A`). Selecting only the deleted words still works and lifts to the `<surplus>` id, if it has one.
+
+Like word division, a saved entry is marked `@ana="hc:SurplusEmendation"` by HeiCrit (`Apparatus.sync_app_markers`; together with `hc:WordDivisionRegularization` if the target holds both), and it may have no `<rdg>` at all.
 
 ### Whole-verse entries
 
@@ -413,7 +451,9 @@ The backend (`apparatus.py`, `synoptic_map.py`) parses the XML and exposes struc
         # … one dict per <rdg> element
     ],
     'is_emendation': bool,  # @target span contains an editorial emendation
-    'base_reading': {       # only when is_emendation: uncorrected base text
+    'is_word_division': bool,  # @target span contains a regularized word division
+    'is_surplus': bool,     # @target span contains text the editor deletes (<surplus>)
+    'base_reading': {       # only when is_emendation or is_word_division: the base text's own reading
         'text': str, 'html': str,
         'wit_ids': ['a', 'b'],  # base witness + hc:BaseTextSupportingVariant witnesses
         'attributes': {'wit': '#a #b', 'corresp': str},
@@ -548,4 +588,4 @@ When the user activates **New Variant** mode, all `syn-token` spans become click
 | `/api/sigla-mapping` | GET | Return the witness-to-prefix mapping |
 | `/api/apparatus/introduction` | POST | The apparatus introduction (`listApp/desc`) as `{html, text}` or null, and whether the file has a `<listApp>` |
 | `/api/apparatus/introduction/save` | POST | Save the introduction from editor HTML (italics → `<mentioned>`); empty text removes it |
-| `/api/apparatus/emendation-check` | POST | For a lemma `target`: lifted target, whether it is emended, emended and uncorrected text |
+| `/api/apparatus/emendation-check` | POST | For a lemma `target`: lifted target, whether it is emended, a word division or a surplus, emended and uncorrected text |

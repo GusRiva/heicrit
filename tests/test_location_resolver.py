@@ -145,3 +145,27 @@ def test_witness_line_shows_am_not_ex():
     for prefer_reg in (False, True):
         text = re.sub(r'<[^>]+>', '', process_synoptic_token(line, prefer_reg))
         assert text.split() == ['wē', 'all̄']
+
+
+def test_punctuation_in_lemma_and_readings(tmp_path):
+    # The lemma (NORMALIZED) leaves punctuation out unless it is all there
+    # is; readings attach it to the preceding word, opening marks to the
+    # following one.
+    from location_resolver import NORMALIZED
+    project = tmp_path / 'emendatio'
+    shutil.copytree(PROJECT, project)
+    text_file = project / 'texts' / 'B' / 'B_1.xml'
+    xml = text_file.read_text(encoding='utf-8')
+    xml = xml.replace('<w xml:id="w_1_2">sind</w>',
+                      '<w xml:id="w_1_2">sind</w><pc xml:id="pc_1_2a">·</pc>'
+                      '<choice><orig/><reg><pc xml:id="pc_1_2b">,</pc></reg></choice>')
+    xml = xml.replace('<w xml:id="w_1_4">Katzen</w>',
+                      '<pc xml:id="pc_1_3a">„</pc><w xml:id="w_1_4">Katzen</w>')
+    text_file.write_text(xml, encoding='utf-8')
+    resolver = Apparatus(str(project / 'apparatus' / 'app_emendatio.xml')).get_resolver()
+
+    assert resolver.resolve_text_html(['b:range(w_1_2, w_1_4)'], mode=NORMALIZED) == (
+        'sind alle Katzen', 'sind alle Katzen')
+    assert resolver.resolve_text_html(['b:pc_1_2b'], mode=NORMALIZED)[0] == ','
+    assert resolver.resolve_text_html(['b:range(w_1_2, w_1_4)']) == (
+        'sind· alle „Katzen', 'sind· alle „Katzen')

@@ -4,6 +4,28 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## Unreleased
 
+### Surplus
+- A deleted whole word (`<surplus>` around tokens) is suggested together with
+  the word before it, as a lemma is always text of the edition: `des] des
+  des Bn` instead of `om.] des Bn` (at the start of a verse, with the word
+  after it). An emendation of that previous word joins the same suggestion.
+- A surplus entry can be saved without readings of other witnesses; the
+  saved `<app>` is marked `ana="hc:SurplusEmendation"`, set and removed by
+  HeiCrit on every save.
+
+### Word division
+- A regularized word division in the base text (an orig/reg `<choice>` whose
+  one side is just a `<c>` space) is recorded like an emendation: the lemma
+  shows the edited division, then the base text's own (`vertribe] ver tribe
+  Bn`, `dar umb] darumb Bn`). Places without an entry are suggested as
+  *not saved*; such an entry can be saved without further readings.
+- The saved `<app>` is marked `ana="hc:WordDivisionRegularization"`, set and
+  removed by HeiCrit on every save.
+- Readings follow such a choice between two tokens: diplomatic `darumb`,
+  normalized `dar umb`.
+- A word division inside deleted text (`<surplus>`, a correction's `<sic>`)
+  is ignored.
+
 ### Apparatus introduction
 - **Edit → Apparatus Introduction…** opens a dialog for an introductory
   comment to the whole apparatus, saved as `<desc>`, the first child of
@@ -32,6 +54,10 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 - An abbreviation in a `<choice>` shows only its abbreviated form: `<am>`
   (or `<abbr>`), not also the expansion `<ex>` (`<expan>`), in the apparatus
   readings and in the witness lines of Location Details.
+- Punctuation follows printing conventions: the lemma leaves it out (unless
+  the entry is on punctuation alone), and in readings it attaches to the
+  preceding word (`sind· alle`), an opening mark (`„`) to the following one.
+  No space before `]` (`sêle lîp und guot] ſel und muot Z1`).
 
 ## v0.3.1 - 2026-11-24
 
