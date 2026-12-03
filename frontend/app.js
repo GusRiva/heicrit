@@ -108,7 +108,8 @@ class HeiCritApp {
             'open-file': () => this.openFile(),
             'save-as-file': () => this.saveAsFile(),
             'save-file': () => this.saveFile(),
-            'apparatus-introduction': () => this.openIntroductionDialog()
+            'apparatus-introduction': () => this.openIntroductionDialog(),
+            'verse-transpositions': () => this.openVerseTranspositionsDialog()
         };
         window.electronAPI.onMenuAction((action) => menuActions[action]?.());
     }
@@ -1297,6 +1298,7 @@ class HeiCritApp {
         document.getElementById('openHelpIcon').addEventListener('click', () => this.openHelp());
         document.getElementById('openHelp').addEventListener('click', () => this.openHelp());
         document.getElementById('apparatusIntroduction').addEventListener('click', () => this.openIntroductionDialog());
+        document.getElementById('verseTranspositions').addEventListener('click', () => this.openVerseTranspositionsDialog());
 
         // Global "n" shortcut for New Entry (mirrors clicking the button,
         // including its "Finish" toggle once in creation mode). Ignored
@@ -3093,6 +3095,135 @@ class HeiCritApp {
         }
 
         (editor || cancelBtn).focus();
+    }
+
+    async openVerseTranspositionsDialog() {
+        // Find every verse a witness has in another order than the base text
+        // and let the editor choose which to write to the apparatus
+        // ("33–36] ord. 35. 36. 33. 34 Bl"); see verse_transpositions.py.
+        const tab = this.tabs.get(this.activeTabId);
+        const title = 'Verse Transpositions';
+        if (!tab || tab.type !== 'project' || !tab.data?.apparatusFile) {
+            this.showErrorPopup(title, 'Open a project first.');
+            return;
+        }
+        if (this.creationMode || this.editMode) {
+            this.showErrorPopup(title, 'Finish or cancel the entry you are working on first.');
+            return;
+        }
+        if (document.querySelector('.intro-dialog-overlay')) return;
+
+        const request = {
+            apparatus_file: tab.data.apparatusFile,
+            project_directory: tab.data.projectDirectory
+        };
+        let response;
+        try {
+            response = await this.apiRequest('/apparatus/verse-transpositions', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(request)
+            });
+        } catch (error) {
+            this.showErrorPopup(title, `Could not look for verse transpositions: ${error.message}`);
+            return;
+        }
+        if (!response.success) {
+            this.showErrorPopup(title, response.error || 'Could not look for verse transpositions.');
+            return;
+        }
+
+        const proposals = response.proposals || [];
+        const preview = p => `${this.escapeHtml(p.label)}] ` + p.readings.map(r =>
+            `<i>ord.</i> ${this.escapeHtml(r.order.join('. '))} `
+            + `<em class="apparatus-witnesses">${this.escapeHtml(this.formatSigla(r.wit_ids))}</em>`).join(', ');
+        const rows = proposals.map((p, i) => `
+            <label class="vt-row${p.recorded ? ' vt-recorded' : ''}">
+                <input type="checkbox" data-index="${i}" ${p.recorded ? 'disabled' : 'checked'}>
+                <span class="vt-preview">${preview(p)}</span>
+                ${p.recorded ? '<span class="vt-note">already in the apparatus</span>' : ''}
+            </label>`).join('');
+        const newCount = proposals.filter(p => !p.recorded).length;
+
+        const overlay = document.createElement('div');
+        overlay.className = 'intro-dialog-overlay';
+        const dialog = document.createElement('div');
+        dialog.className = 'intro-dialog';
+        dialog.setAttribute('role', 'dialog');
+        dialog.setAttribute('aria-modal', 'true');
+        dialog.setAttribute('aria-labelledby', 'vt-dialog-title');
+        dialog.innerHTML = `
+            <h3 id="vt-dialog-title">${title}</h3>
+            <div class="intro-dialog-file">${this.escapeHtml(tab.data.apparatusFile.split('/').pop())}</div>
+            ${proposals.length
+                ? `<p class="intro-dialog-message">Verses the witnesses have in another order than the base text. Select the ones to add to the apparatus.</p>
+                   <div class="vt-list">${rows}</div>`
+                : '<p class="intro-dialog-message">No verse transpositions found.</p>'}
+            <div class="intro-dialog-buttons">
+                <button type="button" class="apparatus-btn apparatus-btn-secondary intro-dialog-cancel">${newCount ? 'Cancel' : 'Close'}</button>
+                ${newCount ? '<button type="button" class="apparatus-btn intro-dialog-save"></button>' : ''}
+            </div>`;
+        overlay.appendChild(dialog);
+        document.body.appendChild(overlay);
+
+        const addBtn = dialog.querySelector('.intro-dialog-save');
+        const cancelBtn = dialog.querySelector('.intro-dialog-cancel');
+        const checked = () => [...dialog.querySelectorAll('.vt-list input:checked')]
+            .map(box => proposals[parseInt(box.dataset.index, 10)]);
+        const updateAddButton = () => {
+            if (!addBtn) return;
+            const n = checked().length;
+            addBtn.textContent = `Add selected (${n})`;
+            addBtn.disabled = n === 0;
+        };
+        updateAddButton();
+        dialog.querySelectorAll('.vt-list input').forEach(box => box.addEventListener('change', updateAddButton));
+
+        const close = () => {
+            document.removeEventListener('keydown', onKeydown, true);
+            overlay.remove();
+        };
+        const onKeydown = (e) => {
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                e.stopPropagation();
+                close();
+            } else if (dialog.contains(e.target)) {
+                e.stopPropagation(); // keep app-wide shortcuts out of the dialog
+            }
+        };
+        document.addEventListener('keydown', onKeydown, true);
+        cancelBtn.addEventListener('click', close);
+        overlay.addEventListener('mousedown', (e) => {
+            if (e.target === overlay) close();
+        });
+
+        if (addBtn) {
+            addBtn.addEventListener('click', async () => {
+                addBtn.disabled = true;
+                try {
+                    const written = await this.apiRequest('/apparatus/verse-transpositions/write', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ ...request, targets: checked().map(p => p.target) })
+                    });
+                    if (!written.success) {
+                        updateAddButton();
+                        this.showErrorPopup(title, written.error || 'Failed to add the verse transpositions.');
+                        return;
+                    }
+                    close();
+                    this.refreshApparatusEntriesInTab(this.activeTabId, written.apparatus_entries);
+                    const n = written.written;
+                    this.updateStatus(`${n} verse transposition${n === 1 ? '' : 's'} added`, 'success');
+                } catch (error) {
+                    updateAddButton();
+                    this.showErrorPopup(title, `Error adding the verse transpositions: ${error.message}`);
+                }
+            });
+        }
+
+        (addBtn || cancelBtn).focus();
     }
 
     async saveEntryNote(tabId, noteEl, saveBtn) {

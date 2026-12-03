@@ -12,6 +12,7 @@ from heipy.parsers import HeiEditionsParser
 from load_functions import resolve_relative_path, find_file_in_project
 from heicrit_pipeline import HeiCritPipe, append_synoptic_links_funct
 from synoptic_map import SynopticMap
+from verse_transpositions import find_verse_transpositions, proposal_readings_for_write
 from apparatus import (
     Apparatus, process_synoptic_unit_for_comparison, html_note_to_tei,
     build_new_format_app_element, build_rdg_element, is_valid_reading_ana, set_main_witness,
@@ -1124,6 +1125,97 @@ def _allows_bare_entry(target, readings) -> bool:
             and apparatus.allows_no_readings(apparatus.lift_emendation_target(target)))
 
 
+def _sort_apps_by_verse(list_app, entries) -> bool:
+    """
+    Keep the file grouped by verse: if <listApp>'s <app>s are out of verse
+    order (e.g. a verse-2 entry appended after verse 3-20), re-sort them by
+    the loc values get_entries() computed. Only the <app>s move; anything
+    before them (the introduction's <desc>, comments) stays where it is.
+    Returns True if anything moved (the caller then writes again).
+    """
+    try:
+        numeric_locs = [int(e.get('loc')) for e in entries]
+    except (TypeError, ValueError):
+        return False  # can't safely reason about non-numeric locs - leave order as-is
+    if all(numeric_locs[i] <= numeric_locs[i + 1] for i in range(len(numeric_locs) - 1)):
+        return False
+    current_apps = list(list_app.iterchildren(f"{{{ns['tei']}}}app"))
+    if len(current_apps) != len(numeric_locs):
+        return False
+    # sorted() is stable: entries of one verse keep their order
+    for i in sorted(range(len(current_apps)), key=lambda i: numeric_locs[i]):
+        list_app.append(current_apps[i])  # append moves an existing child
+    return True
+
+
+@api.route('/apparatus/verse-transpositions', methods=['POST'])
+def list_verse_transpositions():
+    """
+    Every verse a witness has in another order than the base text, as
+    proposals for the editor to approve (see verse_transpositions.py).
+    Request: { apparatus_file, project_directory }
+    Response: { success, proposals: [{target, loc, label, recorded, readings: [...]}] }
+    """
+    try:
+        if apparatus is None:
+            return jsonify({'error': 'No apparatus loaded'}), 400
+        return jsonify({'success': True,
+                        'proposals': find_verse_transpositions(apparatus, synoptic_map.get_loci())})
+    except Exception as e:
+        print(f"ERROR: Could not find verse transpositions: {str(e)}")
+        return jsonify({'error': f'Failed to find verse transpositions: {str(e)}'}), 500
+
+
+@api.route('/apparatus/verse-transpositions/write', methods=['POST'])
+def write_verse_transpositions():
+    """
+    Write the approved verse transpositions: one <app target="base span">
+    with a hc:TranspositionVariant <rdg> of <link>s per order. Proposals are
+    recomputed here; already recorded ones are skipped.
+    Request: { apparatus_file, project_directory, targets: ["bn:range(l_33, l_36)", ...] }
+    Response: { success, written, apparatus_entries }
+    """
+    try:
+        data = request.get_json() or {}
+        apparatus_file = data.get('apparatus_file')
+        targets = set(data.get('targets') or [])
+        if not apparatus_file:
+            return jsonify({'error': 'No apparatus file specified'}), 400
+        if apparatus is None:
+            return jsonify({'error': 'No apparatus loaded'}), 400
+
+        proposals = [p for p in find_verse_transpositions(apparatus, synoptic_map.get_loci())
+                     if p['target'] in targets and not p['recorded']]
+        if not proposals:
+            return jsonify({'success': True, 'written': 0,
+                            'apparatus_entries': apparatus.get_display_entries(synoptic_map.get_loci())})
+
+        resolved_file, root, _ = _load_app_elements_for_write(apparatus_file, data.get('project_directory', ''))
+        if not resolved_file:
+            return jsonify({'error': f'Apparatus file not found: {apparatus_file}'}), 404
+        list_app = root.find('.//tei:listApp', namespaces=ns)
+        if list_app is None:
+            return jsonify({'error': 'Could not find <listApp> in the apparatus file'}), 400
+
+        for proposal in proposals:
+            list_app.append(build_new_format_app_element(proposal['target'], proposal_readings_for_write(proposal)))
+
+        updated_apparatus = write_apparatus_file_and_refresh(resolved_file, apparatus_file, root)
+        if _sort_apps_by_verse(list_app, updated_apparatus.get_entries()):
+            updated_apparatus = write_apparatus_file_and_refresh(resolved_file, apparatus_file, root)
+
+        return jsonify({
+            'success': True,
+            'written': len(proposals),
+            'apparatus_entries': updated_apparatus.get_display_entries(synoptic_map.get_loci()),
+        })
+    except Exception as e:
+        print(f"ERROR: Could not write verse transpositions: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return jsonify({'error': f'Failed to write verse transpositions: {str(e)}'}), 500
+
+
 @api.route('/apparatus/emendation-check', methods=['POST'])
 def check_emendation():
     """
@@ -1208,23 +1300,9 @@ def create_apparatus_entry_new_format():
         # write once more. Reuses the loc values get_entries() just computed
         # above - no extra text/witness resolution beyond what this request
         # already had to do to build the response.
-        if list_app is not None:
-            try:
-                numeric_locs = [int(e.get('loc')) for e in fresh_entries]
-                already_sorted = all(
-                    numeric_locs[i] <= numeric_locs[i + 1] for i in range(len(numeric_locs) - 1))
-            except (TypeError, ValueError):
-                already_sorted = True  # can't safely reason about non-numeric locs - leave order as-is
-
-            if not already_sorted:
-                # Only the <app>s move; anything before them (the
-                # introduction's <desc>, comments) stays where it is.
-                current_apps = list(list_app.iterchildren(f"{{{ns['tei']}}}app"))
-                if len(current_apps) == len(numeric_locs):
-                    for i in sorted(range(len(current_apps)), key=lambda i: numeric_locs[i]):
-                        list_app.append(current_apps[i])  # append moves an existing child - reconstructs sorted order
-                updated_apparatus = write_apparatus_file_and_refresh(resolved_file, apparatus_file, root)
-                fresh_entries = updated_apparatus.get_entries()
+        if list_app is not None and _sort_apps_by_verse(list_app, fresh_entries):
+            updated_apparatus = write_apparatus_file_and_refresh(resolved_file, apparatus_file, root)
+            fresh_entries = updated_apparatus.get_entries()
 
         return jsonify({
             'success': True,
@@ -1294,7 +1372,7 @@ def update_apparatus_entry_new_format():
 
         app_element = app_elements[entry_index]
 
-        if app_element.get('target') is None:
+        if app_element.get('target') is None or app_element.find('tei:rdg/tei:link', namespaces=ns) is not None:
             return jsonify({'error': 'This entry is a transposition and cannot be edited here'}), 400
         if app_element.find('tei:lem', namespaces=ns) is not None:
             return jsonify({'error': 'This entry has an explicit <lem> override and cannot be edited here'}), 400

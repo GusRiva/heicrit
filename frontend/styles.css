@@ -2199,3 +2199,40 @@ main {
     text-decoration: underline;
     text-underline-offset: 2px;
 }
+
+/* Find Verse Transpositions dialog (reuses the .intro-dialog modal) */
+.vt-list {
+    max-height: 50vh;
+    overflow-y: auto;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    padding: 4px 0;
+    margin-bottom: 12px;
+}
+
+.vt-row {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 4px 10px;
+    cursor: pointer;
+}
+
+.vt-row:hover {
+    background: #f5f5f5;
+}
+
+.vt-preview {
+    font-family: 'Junicode', 'Times New Roman', serif;
+}
+
+.vt-recorded {
+    color: #999;
+    cursor: default;
+}
+
+.vt-note {
+    margin-left: auto;
+    font-size: 0.85em;
+    font-style: italic;
+}

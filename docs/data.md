@@ -291,6 +291,23 @@ A lemma is text of the edition, so a deleted whole word is cited with the word b
 
 Like word division, a saved entry is marked `@ana="hc:SurplusEmendation"` by HeiCrit (`Apparatus.sync_app_markers`; together with `hc:WordDivisionRegularization` if the target holds both), and it may have no `<rdg>` at all.
 
+### Verse transpositions
+
+A witness that has verses in another order than the base text is found by `verse_transpositions.find_verse_transpositions(apparatus, synoptic_loci)`. It compares each witness's own **document order** of its verses with the base text's; the synoptic map only supplies which witness verse corresponds to which base verse (its link order is not reliable around added verses). Verses one side lacks are left out. In witness order, the verses are split into minimal blocks that cover a contiguous run of base positions; every block of two or more verses is a transposition. One proposal per base span, witnesses with the same order sharing a reading. Nothing is written until the editor approves: `POST /apparatus/verse-transpositions` lists the proposals (`recorded` if the file already has them), `POST /apparatus/verse-transpositions/write` with the chosen `targets` writes them and re-sorts the entries by verse.
+
+```xml
+<app target="bn:range(l_86_33, l_86_36)">
+  <rdg wit="#bl" ana="hc:TranspositionVariant">
+    <link target="bn:l_86_33 bl:l_86_33"/>
+    <link target="bn:l_86_34 bl:l_86_34"/>
+    <link target="bn:l_86_35 bl:l_86_35"/>
+    <link target="bn:l_86_36 bl:l_86_36"/>
+  </rdg>
+</app>
+```
+
+`@target` is the base verse span; the `<link>`s pair each base verse with the witnesses' verses, in base order. The order shown is read from the witness texts: `33–36] ord. 35. 36. 33. 34 Bl` (`is_verse_transposition: True`; a whole-verse entry, so it is shown at each verse of the span). A transposition reading does not count as recording an omission, so a verse missing inside the span is still suggested. Like word transpositions, these entries can't be edited (the update route refuses `<app>`s with `<link>`s).
+
 ### Whole-verse entries
 
 A variant covering one or more whole verses addresses `<l>` elements instead of word tokens. The synoptic map's own token for a verse a witness lacks (`h3:right(l_4)`) is reused as that reading's pointer.
@@ -453,6 +470,7 @@ The backend (`apparatus.py`, `synoptic_map.py`) parses the XML and exposes struc
     'is_emendation': bool,  # @target span contains an editorial emendation
     'is_word_division': bool,  # @target span contains a regularized word division
     'is_surplus': bool,     # @target span contains text the editor deletes (<surplus>)
+    'is_verse_transposition': bool,  # whole-verse entry with <link> transposition readings
     'base_reading': {       # only when is_emendation or is_word_division: the base text's own reading
         'text': str, 'html': str,
         'wit_ids': ['a', 'b'],  # base witness + hc:BaseTextSupportingVariant witnesses
@@ -588,4 +606,6 @@ When the user activates **New Variant** mode, all `syn-token` spans become click
 | `/api/sigla-mapping` | GET | Return the witness-to-prefix mapping |
 | `/api/apparatus/introduction` | POST | The apparatus introduction (`listApp/desc`) as `{html, text}` or null, and whether the file has a `<listApp>` |
 | `/api/apparatus/introduction/save` | POST | Save the introduction from editor HTML (italics → `<mentioned>`); empty text removes it |
+| `/api/apparatus/verse-transpositions` | POST | Proposed verse transpositions of the open apparatus (`recorded` if already in the file) |
+| `/api/apparatus/verse-transpositions/write` | POST | Write the chosen proposals (`targets`) as `<app>`s, sorted by verse |
 | `/api/apparatus/emendation-check` | POST | For a lemma `target`: lifted target, whether it is emended, a word division or a surplus, emended and uncorrected text |

@@ -683,6 +683,9 @@ class Apparatus:
                             and resolver.has_word_division(target))
         entry['is_emendation'] = is_emendation
         entry['is_word_division'] = is_word_division
+        entry['is_verse_transposition'] = is_verse_entry and any(
+            'hc:TranspositionVariant' in ana_tokens(rdg) and rdg.find('tei:link', namespaces=ns) is not None
+            for rdg in rdg_elements)
         entry['is_surplus'] = is_emendation and resolver.has_surplus(target)
         entry['is_verse_entry'] = is_verse_entry
 
@@ -890,6 +893,10 @@ class Apparatus:
                     continue
                 base_ids = resolver.verse_ids(entry['target'])
                 for reading in entry.get('readings') or []:
+                    # A transposition records the order only: a verse its
+                    # witness lacks inside the span is still an omission.
+                    if 'hc:TranspositionVariant' in (reading.get('attributes', {}).get('ana') or '').split():
+                        continue
                     for token in (reading.get('attributes', {}).get('corresp') or '').split():
                         spec = parse_location_token(token)
                         if not spec:
@@ -1189,7 +1196,24 @@ class Apparatus:
             # so a link can have more than the minimum 2 space-separated parts.
             pairs = [(link_el.get('target') or '').split() for link_el in links]
             pairs = [pair for pair in pairs if len(pair) >= 2]
-            if pairs:
+            if pairs and all(resolver.is_verse_token(t) for pair in pairs for t in pair):
+                # A verse transposition: the base verses' numbers in the
+                # witness's own order ("ord. 35. 36. 33. 34").
+                witness_side = [(pair[0], token) for pair in pairs for token in pair[1:]]
+                corresp = ' '.join(resolver.normalize_corresp_token(t) for _, t in witness_side)
+                first_prefix = parse_location_token(witness_side[0][1])['prefix']
+                ordered = sorted((p for p in witness_side if p[1].startswith(f'{first_prefix}:')),
+                                 key=lambda p: resolver._document_order_key(
+                                     first_prefix, parse_location_token(p[1])['id']))
+                numbers = []
+                for base_token, _ in ordered:
+                    spec = parse_location_token(base_token)
+                    n, _ = resolver.resolve_line_locator(spec['prefix'], spec['id'])
+                    numbers.append(f'{n or spec["id"]}.')
+                order_text = ' '.join(numbers).rstrip('.')
+                text, html = f'ord. {order_text}', f'<i>ord.</i> {order_text}'
+                entry_links = [{'base': pair[0], 'witness': token} for pair in pairs for token in pair[1:]]
+            elif pairs:
                 # Only the witness-side tokens go into this reading's own corresp -
                 # the base-side tokens are already covered by the entry's lemma
                 # (_resolve_transposition_lemma), so including them here too would

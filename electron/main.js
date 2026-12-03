@@ -175,7 +175,8 @@ function createMenu() {
                 { role: 'paste' },
                 { role: 'selectAll' },
                 { type: 'separator' },
-                { label: 'Apparatus Introduction…', click: () => sendMenuAction('apparatus-introduction') }
+                { label: 'Apparatus Introduction…', click: () => sendMenuAction('apparatus-introduction') },
+                { label: 'Find Verse Transpositions…', click: () => sendMenuAction('verse-transpositions') }
             ]
         },
         {

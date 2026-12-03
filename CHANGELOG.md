@@ -4,6 +4,14 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## Unreleased
 
+### Verse transpositions
+- **Edit → Find Verse Transpositions…** finds every verse a witness has in
+  another order than the base text, comparing the order of the verses in
+  each witness file with the base text's, and writes the ones the editor
+  approves: `33–36] ord. 35. 36. 33. 34 Bl`. Stored as an `<app>` over the
+  base verse span with a `hc:TranspositionVariant` `<rdg>` of `<link>`s per
+  order; shown at each verse of the span.
+
 ### Surplus
 - A deleted whole word (`<surplus>` around tokens) is suggested together with
   the word before it, as a lemma is always text of the edition: `des] des

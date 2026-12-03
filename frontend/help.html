@@ -94,6 +94,7 @@
             <a href="#create">Creating an entry</a>
             <a href="#verses">Whole-verse entries</a>
             <a href="#transposition">Transpositions</a>
+            <a href="#verse-transposition">Verse transpositions</a>
             <a href="#emendation">Emendations</a>
             <a href="#word-division">Word division</a>
             <a href="#main-witness">Main witness of a reading</a>
@@ -174,6 +175,11 @@
             <li>Click the witness's words <strong>in the order that corresponds to the lemma words</strong>: the first click pairs with the first lemma word, and so on. Small numbers under the words show the pairing. Each witness must contribute exactly as many words as the lemma has.</li>
         </ol>
         <p>Witnesses with the same word order can share one reading group.</p>
+
+        <h2 id="verse-transposition">Verse transpositions</h2>
+        <p>Where a witness has verses in another order than the base text, HeiCrit can find them for you: choose <strong>Edit → Find Verse Transpositions…</strong>. It compares the order of the verses in each witness file with the base text and lists what it finds, for example</p>
+        <p><span class="app">33–36] <i>ord.</i> 35. 36. 33. 34 Bl</span></p>
+        <p>(Bl has verses 33–36 in the order 35, 36, 33, 34). Witnesses with the same order are listed together. New ones are ticked; those already in the apparatus are greyed out. Click <strong>Add selected</strong> to write the ticked ones to the apparatus. The entry is shown at each verse of the span. A verse a witness lacks inside the span stays a separate omission entry. Verse transpositions cannot be edited; delete one and find it again instead.</p>
 
         <h2 id="emendation">Emendations</h2>
         <p>When the base text is emended (<code>&lt;choice&gt;&lt;sic/&gt;&lt;corr/&gt;</code>, <code>&lt;supplied&gt;</code>, <code>&lt;surplus&gt;</code>), the lemma shows the corrected text. Text the editor deletes is simply left out. The readings are listed in this order:</p>

@@ -87,6 +87,10 @@ For a reading where witnesses reorder words rather than substitute/add/omit them
 3. Click each witness's corresponding tokens **in order** — witness token #1 pairs with lemma token #1, #2 with #2, and so on. Small numbered badges appear under tokens as you click, showing this correspondence. Every witness you select from in this group must contribute exactly as many tokens as the lemma has.
 4. Witnesses that share the *same* transposition pattern can be selected together in one reading group — they'll be recorded as one shared link per position rather than duplicated per witness.
 
+### Verse transpositions
+
+**Edit → Find Verse Transpositions…** compares the order of the verses in each witness file with the base text's and lists every difference as `33–36] ord. 35. 36. 33. 34 Bl` (Bl has verses 33–36 in that order). Witnesses with the same order share one reading. New ones are ticked, ones already in the apparatus are greyed out; **Add selected** writes the ticked ones. The entry is shown at each verse of the span; a verse a witness lacks inside the span remains a separate omission entry. Verse transpositions can't be edited — delete and find them again.
+
 ---
 
 ## Emendations
