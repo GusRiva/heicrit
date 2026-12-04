@@ -2,7 +2,7 @@
 
 Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
+## v0.4.0 - 2026-12-04
 
 ### Verse transpositions
 - **Edit → Find Verse Transpositions…** finds every verse a witness has in
